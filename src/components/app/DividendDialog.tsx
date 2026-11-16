@@ -1,0 +1,114 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/queries";
+import { isValidTicker, normalizeTicker } from "@/lib/fii";
+import { formatBRL, todayISO } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+export function DividendDialog({
+  trigger,
+  holdings,
+}: {
+  trigger: ReactNode;
+  holdings: { ticker: string; quantity: number }[];
+}) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [ticker, setTicker] = useState("");
+  const [mode, setMode] = useState<"total" | "perShare">("perShare");
+  const [value, setValue] = useState("");
+  const [date, setDate] = useState(todayISO());
+
+  const t = normalizeTicker(ticker);
+  const held = holdings.find((h) => h.ticker === t);
+  const v = Number(value.replace(",", "."));
+  const total = mode === "total" ? v : held ? v * held.quantity : NaN;
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      if (!isValidTicker(t)) throw new Error("Ticker inválido (ex.: MXRF11)");
+      if (mode === "perShare" && !held) throw new Error("Para valor por cota, o FII precisa estar na carteira");
+      if (!(total >= 0) || !Number.isFinite(total)) throw new Error("Valor inválido");
+      const userId = await currentUserId();
+      const { error } = await supabase
+        .from("dividends")
+        .insert({ user_id: userId, ticker: t, amount: Math.round(total * 100) / 100, pay_date: date });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success(`Provento de ${t} registrado`);
+      qc.invalidateQueries({ queryKey: ["dividends"] });
+      setOpen(false);
+      setValue("");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Registrar provento</DialogTitle>
+        </DialogHeader>
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            mutation.mutate();
+          }}
+          className="grid gap-4"
+        >
+          <div className="grid gap-2">
+            <Label htmlFor="dv-ticker">Ticker</Label>
+            <Input
+              id="dv-ticker"
+              placeholder="MXRF11"
+              list="dv-tickers"
+              value={ticker}
+              onChange={(e) => setTicker(e.target.value.toUpperCase())}
+              required
+            />
+            <datalist id="dv-tickers">
+              {holdings.map((h) => (
+                <option key={h.ticker} value={h.ticker} />
+              ))}
+            </datalist>
+          </div>
+          <ToggleGroup
+            type="single"
+            value={mode}
+            onValueChange={(m) => m && setMode(m as "total" | "perShare")}
+            className="grid grid-cols-2 rounded-lg bg-muted p-1"
+          >
+            <ToggleGroupItem value="perShare" className="data-[state=on]:bg-secondary">Por cota</ToggleGroupItem>
+            <ToggleGroupItem value="total" className="data-[state=on]:bg-secondary">Valor total</ToggleGroupItem>
+          </ToggleGroup>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="dv-value">{mode === "perShare" ? "R$ por cota" : "Total recebido (R$)"}</Label>
+              <Input id="dv-value" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} required />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="dv-date">Data de pagamento</Label>
+              <Input id="dv-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            </div>
+          </div>
+          {mode === "perShare" && held && Number.isFinite(total) && v > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {held.quantity} cotas × {formatBRL(v)} = <span className="num font-semibold text-gain">{formatBRL(total)}</span>
+            </p>
+          )}
+          <Button type="submit" variant="hero" size="lg" disabled={mutation.isPending}>
+            {mutation.isPending ? "Salvando…" : "Salvar provento"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
