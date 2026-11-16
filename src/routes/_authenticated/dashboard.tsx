@@ -88,6 +88,7 @@ function Dashboard() {
 
       <QuotesStatus
         hasPositions
+        className=""
         configured={p.quotesState.configured}
         loading={p.quotesState.loading}
         errors={p.quotesState.errors}

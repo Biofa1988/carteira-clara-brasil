@@ -53,7 +53,9 @@ export function QuotesStatus({
   updatedAt,
   onRefresh,
   hasPositions,
+  className = "mb-6",
 }: {
+  className?: string;
   configured: boolean | null;
   loading: boolean;
   errors: string[];
@@ -64,7 +66,7 @@ export function QuotesStatus({
   if (!hasPositions) return null;
   if (configured === false) {
     return (
-      <div className="mb-6 flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm">
+      <div className={`${className} flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm`}>
         <PlugZap className="mt-0.5 size-4 shrink-0 text-warning" />
         <p>
           Cotações automáticas ainda não conectadas. Enquanto isso, usamos o preço manual que você definir na carteira
@@ -74,7 +76,7 @@ export function QuotesStatus({
     );
   }
   return (
-    <div className="mb-6 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+    <div className={`${className} -my-2 flex items-center justify-between gap-3 text-xs text-muted-foreground`}>
       <span>
         {loading
           ? "Atualizando cotações…"
