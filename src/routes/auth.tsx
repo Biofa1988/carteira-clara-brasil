@@ -124,11 +124,11 @@ function AuthPage() {
                 <div className="mt-6 grid gap-2">
                   <Button type="button" variant="google" className="h-10 rounded-full" onClick={() => social("google")}>
                     <GoogleG />
-                    Continue with Google
+                    Continuar com Google
                   </Button>
                   <Button type="button" variant="outline" className="h-10 rounded-full" onClick={() => social("lovable")}>
                     <LovableMark />
-                    Continue with Lovable
+                    Continuar com Lovable
                   </Button>
                   <div className="my-3 flex items-center gap-3 text-xs text-muted-foreground">
                     <span className="h-px flex-1 bg-border" /> ou com e-mail <span className="h-px flex-1 bg-border" />

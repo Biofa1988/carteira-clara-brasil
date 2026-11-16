@@ -14,7 +14,7 @@ export interface QuotesResult {
   errors: string[];
 }
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/brapi";
+const BRAPI_URL = "https://brapi.dev/api/quote";
 
 export const getQuotes = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -28,9 +28,8 @@ export const getQuotes = createServerFn({ method: "POST" })
     ).slice(0, 40),
   }))
   .handler(async ({ data }): Promise<QuotesResult> => {
-    const lovableKey = process.env["LOVABLE_API_KEY"];
-    const connectionKey = process.env["BRAPI_API_KEY"];
-    if (!lovableKey || !connectionKey) return { configured: false, quotes: {}, errors: [] };
+    const token = process.env["BRAPI_TOKEN"];
+    if (!token) return { configured: false, quotes: {}, errors: [] };
 
     const quotes: Record<string, Quote> = {};
     const errors: string[] = [];
@@ -38,11 +37,8 @@ export const getQuotes = createServerFn({ method: "POST" })
     await Promise.all(
       data.tickers.map(async (ticker) => {
         try {
-          const res = await fetch(`${GATEWAY_URL}/api/quote/${ticker}`, {
-            headers: {
-              Authorization: `Bearer ${lovableKey}`,
-              "X-Connection-Api-Key": connectionKey,
-            },
+          const res = await fetch(`${BRAPI_URL}/${ticker}`, {
+            headers: { Authorization: `Bearer ${token}` },
           });
           if (!res.ok) {
             const body = await res.text();
