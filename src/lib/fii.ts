@@ -83,7 +83,7 @@ function monthKey(d: Date): string {
 const MONTHS_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 export function monthLabel(key: string): string {
-  const [y, m] = key.split("-");
+  const [y = "", m = "1"] = key.split("-");
   return `${MONTHS_PT[Number(m) - 1]}/${y.slice(2)}`;
 }
 

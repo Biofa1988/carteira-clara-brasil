@@ -9,20 +9,20 @@ import {
 
 describe("computePositions", () => {
   it("uses weighted average price including fees", () => {
-    const [p] = computePositions([
+    const p = computePositions([
       { ticker: "mxrf11", kind: "buy", quantity: 100, price: 10, fees: 0, trade_date: "2026-01-02" },
       { ticker: "MXRF11", kind: "buy", quantity: 100, price: 12, fees: 10, trade_date: "2026-02-02" },
-    ]);
+    ])[0]!;
     expect(p.ticker).toBe("MXRF11");
     expect(p.quantity).toBe(200);
     expect(p.avgPrice).toBeCloseTo(11.05, 5);
   });
 
   it("sells keep the average price and book realized gain", () => {
-    const [p] = computePositions([
+    const p = computePositions([
       { ticker: "HGLG11", kind: "buy", quantity: 10, price: 150, fees: 0, trade_date: "2026-01-02" },
       { ticker: "HGLG11", kind: "sell", quantity: 4, price: 160, fees: 0, trade_date: "2026-03-02" },
-    ]);
+    ])[0]!;
     expect(p.quantity).toBe(6);
     expect(p.avgPrice).toBe(150);
     expect(p.realized).toBe(40);

@@ -45,8 +45,8 @@ function Dashboard() {
 
   const bySegment = Object.values(
     positions.reduce<Record<string, { name: string; value: number }>>((acc, x) => {
-      acc[x.segment] = acc[x.segment] ?? { name: x.segment, value: 0 };
-      acc[x.segment].value += x.marketValue;
+      const entry = (acc[x.segment] ??= { name: x.segment, value: 0 });
+      entry.value += x.marketValue;
       return acc;
     }, {}),
   ).sort((a, b) => b.value - a.value);
