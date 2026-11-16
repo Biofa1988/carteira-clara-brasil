@@ -40,6 +40,9 @@
   --color-gain: var(--gain);
   --color-loss: var(--loss);
   --color-warning: var(--warning);
+  --color-google: var(--google);
+  --color-google-foreground: var(--google-foreground);
+  --color-google-border: var(--google-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -85,6 +88,10 @@
   --gain: oklch(0.8 0.14 165);
   --loss: oklch(0.7 0.17 20);
   --warning: oklch(0.83 0.13 80);
+  /* Google sign-in dark theme (#131314 / #E3E3E3 / #8E918F) per Google branding */
+  --google: #131314;
+  --google-foreground: #e3e3e3;
+  --google-border: #8e918f;
   --border: oklch(0.96 0.02 220 / 10%);
   --input: oklch(0.96 0.02 220 / 14%);
   --ring: oklch(0.75 0.09 188);
