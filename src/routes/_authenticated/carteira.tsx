@@ -1,0 +1,183 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { usePortfolio } from "@/hooks/use-portfolio";
+import { assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
+import { formatBRL, formatDate, formatNumber, formatSignedPct } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmptyState, PageHeader, PriceBadge, QuotesStatus } from "@/components/app/ui";
+import { TransactionDialog } from "@/components/app/TransactionDialog";
+import { AssetDialog } from "@/components/app/AssetDialog";
+
+export const Route = createFileRoute("/_authenticated/carteira")({
+  head: () => ({
+    meta: [
+      { title: "Carteira — Maré FII" },
+      { name: "description", content: "Suas posições em FIIs com preço médio, cotação e rentabilidade." },
+      { property: "og:title", content: "Carteira — Maré FII" },
+      { property: "og:description", content: "Suas posições em FIIs com preço médio, cotação e rentabilidade." },
+    ],
+  }),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(transactionsQuery),
+      context.queryClient.ensureQueryData(assetsQuery),
+      context.queryClient.ensureQueryData(dividendsQuery),
+      context.queryClient.ensureQueryData(settingsQuery),
+    ]),
+  component: Carteira,
+});
+
+function Carteira() {
+  const p = usePortfolio();
+  const qc = useQueryClient();
+  const tickers = Array.from(new Set([...p.positions.map((x) => x.ticker), ...p.assets.map((a) => a.ticker)]));
+
+  const del = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("transactions").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Operação removida");
+      qc.invalidateQueries({ queryKey: ["transactions"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const addBtn = <Button variant="hero"><Plus /> Operação</Button>;
+
+  return (
+    <div>
+      <PageHeader
+        title="Carteira"
+        subtitle={`${p.positions.length} fundo(s) · ${formatBRL(p.totals.patrimony)}`}
+        action={<TransactionDialog existingTickers={tickers} trigger={addBtn} />}
+      />
+      <QuotesStatus
+        hasPositions={p.positions.length > 0}
+        configured={p.quotesState.configured}
+        loading={p.quotesState.loading}
+        errors={p.quotesState.errors}
+        updatedAt={p.quotesState.updatedAt}
+        onRefresh={() => p.quotesState.refetch()}
+      />
+
+      <Tabs defaultValue="posicoes">
+        <TabsList className="mb-4">
+          <TabsTrigger value="posicoes">Posições</TabsTrigger>
+          <TabsTrigger value="operacoes">Operações</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="posicoes">
+          {p.positions.length === 0 ? (
+            <EmptyState
+              icon={<Wallet className="size-6" />}
+              title="Nenhuma posição ainda"
+              text="Adicione uma compra para começar a acompanhar seus FIIs."
+              action={<TransactionDialog existingTickers={tickers} trigger={addBtn} />}
+            />
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {p.positions.map((x) => (
+                <article key={x.ticker} className="surface p-4 animate-rise">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="flex items-center gap-2 text-lg font-semibold">
+                        {x.ticker} <PriceBadge source={x.priceSource} />
+                      </h3>
+                      <p className="truncate text-xs text-muted-foreground">{x.name ?? x.segment}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="num text-lg font-semibold">{formatBRL(x.marketValue)}</p>
+                      <p className={`num text-xs ${x.gain >= 0 ? "text-gain" : "text-loss"}`}>
+                        {formatBRL(x.gain)} ({formatSignedPct(x.gainPct)})
+                      </p>
+                    </div>
+                  </div>
+                  <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <dt className="text-muted-foreground">Cotas</dt>
+                      <dd className="num mt-0.5 text-sm font-medium">{formatNumber(x.quantity)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Preço médio</dt>
+                      <dd className="num mt-0.5 text-sm font-medium">{formatBRL(x.avgPrice)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Cotação</dt>
+                      <dd className="num mt-0.5 text-sm font-medium">
+                        {formatBRL(x.price)}
+                        {x.changePercent != null && (
+                          <span className={`ml-1 text-[10px] ${x.changePercent >= 0 ? "text-gain" : "text-loss"}`}>
+                            {x.changePercent >= 0 ? "▲" : "▼"}{Math.abs(x.changePercent).toFixed(2)}%
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                    <span className="text-xs text-muted-foreground">
+                      Proventos 12m: <span className="num font-medium text-gain">{formatBRL(x.dividends12m)}</span>
+                    </span>
+                    <div className="flex gap-1">
+                      <AssetDialog
+                        ticker={x.ticker}
+                        segment={x.segment}
+                        manualPrice={x.manualPrice}
+                        trigger={<Button variant="ghost" size="icon" aria-label={`Editar ${x.ticker}`}><Pencil /></Button>}
+                      />
+                      <TransactionDialog
+                        existingTickers={tickers}
+                        defaultTicker={x.ticker}
+                        trigger={<Button variant="soft" size="sm"><Plus /> Operação</Button>}
+                      />
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="operacoes">
+          {p.transactions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhuma operação registrada.</p>
+          ) : (
+            <ul className="surface divide-y divide-border">
+              {p.transactions.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div>
+                    <p className="font-semibold">
+                      <span className={`mr-2 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${t.kind === "buy" ? "bg-gain/15 text-gain" : "bg-loss/15 text-loss"}`}>
+                        {t.kind === "buy" ? "Compra" : "Venda"}
+                      </span>
+                      {t.ticker}
+                    </p>
+                    <p className="num mt-1 text-xs text-muted-foreground">
+                      {formatDate(t.trade_date)} · {formatNumber(Number(t.quantity))} × {formatBRL(Number(t.price))}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="num text-sm font-medium">{formatBRL(Number(t.quantity) * Number(t.price) + Number(t.fees))}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Remover operação"
+                      onClick={() => confirm("Remover esta operação?") && del.mutate(t.id)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
