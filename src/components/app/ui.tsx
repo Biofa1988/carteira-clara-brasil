@@ -76,7 +76,7 @@ export function QuotesStatus({
     );
   }
   return (
-    <div className={`${className} -my-2 flex items-center justify-between gap-3 text-xs text-muted-foreground`}>
+    <div className={`${className} flex items-center justify-between gap-3 text-xs text-muted-foreground`}>
       <span>
         {loading
           ? "Atualizando cotações…"
