@@ -14,7 +14,144 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      assets: {
+        Row: {
+          created_at: string
+          id: string
+          manual_price: number | null
+          segment: string
+          ticker: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          manual_price?: number | null
+          segment?: string
+          ticker: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          manual_price?: number | null
+          segment?: string
+          ticker?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      dividends: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          pay_date: string
+          ticker: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          pay_date?: string
+          ticker: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          pay_date?: string
+          ticker?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      price_alerts: {
+        Row: {
+          active: boolean
+          created_at: string
+          direction: string
+          id: string
+          target_price: number
+          ticker: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          direction?: string
+          id?: string
+          target_price: number
+          ticker: string
+          user_id?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          direction?: string
+          id?: string
+          target_price?: number
+          ticker?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      transactions: {
+        Row: {
+          created_at: string
+          fees: number
+          id: string
+          kind: string
+          price: number
+          quantity: number
+          ticker: string
+          trade_date: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          fees?: number
+          id?: string
+          kind?: string
+          price: number
+          quantity: number
+          ticker: string
+          trade_date?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          fees?: number
+          id?: string
+          kind?: string
+          price?: number
+          quantity?: number
+          ticker?: string
+          trade_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_settings: {
+        Row: {
+          monthly_income_goal: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          monthly_income_goal?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          monthly_income_goal?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
