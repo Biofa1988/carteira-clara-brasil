@@ -134,3 +134,17 @@ export function isAlertTriggered(direction: "above" | "below", target: number, p
 export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+/** B3 trading window used for refresh cadence: weekdays 10:00–18:00 in Brasília time (UTC−3), holidays not considered. */
+export function isB3Open(now: Date): boolean {
+  const brt = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+  const day = brt.getUTCDay();
+  if (day === 0 || day === 6) return false;
+  const minutes = brt.getUTCHours() * 60 + brt.getUTCMinutes();
+  return minutes >= 10 * 60 && minutes < 18 * 60;
+}
+
+/** Quote refresh interval: every minute while B3 is open, every 15 minutes otherwise. */
+export function quoteRefreshMs(now: Date): number {
+  return isB3Open(now) ? 60_000 : 15 * 60_000;
+}

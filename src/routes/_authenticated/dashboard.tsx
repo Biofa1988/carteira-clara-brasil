@@ -14,9 +14,9 @@ import { TransactionDialog } from "@/components/app/TransactionDialog";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "Resumo — Maré FII" },
+      { title: "Resumo — TrackFii" },
       { name: "description", content: "Patrimônio, rentabilidade e renda passiva da sua carteira de FIIs." },
-      { property: "og:title", content: "Resumo — Maré FII" },
+      { property: "og:title", content: "Resumo — TrackFii" },
       { property: "og:description", content: "Patrimônio, rentabilidade e renda passiva da sua carteira de FIIs." },
     ],
   }),
@@ -89,6 +89,7 @@ function Dashboard() {
       <QuotesStatus
         hasPositions
         className=""
+        marketOpen={p.quotesState.marketOpen}
         configured={p.quotesState.configured}
         loading={p.quotesState.loading}
         errors={p.quotesState.errors}

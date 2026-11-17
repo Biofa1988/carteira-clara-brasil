@@ -1,12 +1,15 @@
 import { useMemo } from "react";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import type { QuotesResult } from "@/lib/quotes.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { getQuotes } from "@/lib/quotes.functions";
-import { assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
+import { alertsQuery, assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
 import {
   computePositions,
   dividendsLast12m,
+  isB3Open,
   projectedMonthlyIncome,
+  quoteRefreshMs,
   type TxKind,
 } from "@/lib/fii";
 
@@ -31,13 +34,21 @@ export interface EnrichedPosition {
 
 export function useQuotes(tickers: string[]) {
   const fetchQuotes = useServerFn(getQuotes);
+  const qc = useQueryClient();
   const key = [...tickers].sort().join(",");
   return useQuery({
     queryKey: ["quotes", key],
-    queryFn: () => fetchQuotes({ data: { tickers } }),
+    queryFn: async () => {
+      const fresh = await fetchQuotes({ data: { tickers } });
+      // Keep the last known price for a ticker whose refresh failed, so it doesn't flip back to manual/average price.
+      const prev = qc.getQueryData<QuotesResult>(["quotes", key]);
+      const quotes = { ...(prev?.quotes ?? {}), ...fresh.quotes };
+      return { ...fresh, quotes, errors: fresh.errors.filter((e) => !quotes[e.split(":")[0] ?? ""]) };
+    },
     enabled: tickers.length > 0,
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 30 * 1000,
+    refetchInterval: () => quoteRefreshMs(new Date()),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -62,7 +73,18 @@ export function usePortfolio() {
     [txs],
   );
 
-  const tickers = useMemo(() => basePositions.map((p) => p.ticker), [basePositions]);
+  // Alert tickers are quoted too, so alerts work for funds not yet in the portfolio.
+  const { data: alerts } = useQuery(alertsQuery);
+  const tickers = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...basePositions.map((p) => p.ticker),
+          ...(alerts ?? []).filter((a) => a.active).map((a) => a.ticker),
+        ]),
+      ),
+    [basePositions, alerts],
+  );
   const quotesQuery = useQuotes(tickers);
   const quotes = quotesQuery.data?.quotes ?? {};
 
@@ -118,6 +140,7 @@ export function usePortfolio() {
     quotes,
     quotesState: {
       loading: quotesQuery.isFetching,
+      marketOpen: isB3Open(new Date()),
       configured: quotesQuery.data?.configured ?? null,
       errors: quotesQuery.data?.errors ?? [],
       updatedAt: quotesQuery.dataUpdatedAt,

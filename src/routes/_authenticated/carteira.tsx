@@ -15,9 +15,9 @@ import { AssetDialog } from "@/components/app/AssetDialog";
 export const Route = createFileRoute("/_authenticated/carteira")({
   head: () => ({
     meta: [
-      { title: "Carteira — Maré FII" },
+      { title: "Carteira — TrackFii" },
       { name: "description", content: "Suas posições em FIIs com preço médio, cotação e rentabilidade." },
-      { property: "og:title", content: "Carteira — Maré FII" },
+      { property: "og:title", content: "Carteira — TrackFii" },
       { property: "og:description", content: "Suas posições em FIIs com preço médio, cotação e rentabilidade." },
     ],
   }),
@@ -59,6 +59,7 @@ function Carteira() {
       />
       <QuotesStatus
         hasPositions={p.positions.length > 0}
+        marketOpen={p.quotesState.marketOpen}
         configured={p.quotesState.configured}
         loading={p.quotesState.loading}
         errors={p.quotesState.errors}
@@ -81,9 +82,9 @@ function Carteira() {
               action={<TransactionDialog existingTickers={tickers} trigger={addBtn} />}
             />
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {p.positions.map((x) => (
-                <article key={x.ticker} className="surface p-4 animate-rise">
+                <article key={x.ticker} className="surface min-w-0 p-4 animate-rise">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="flex items-center gap-2 text-lg font-semibold">

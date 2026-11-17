@@ -15,9 +15,9 @@ import { DividendDialog } from "@/components/app/DividendDialog";
 export const Route = createFileRoute("/_authenticated/proventos")({
   head: () => ({
     meta: [
-      { title: "Proventos — Maré FII" },
+      { title: "Proventos — TrackFii" },
       { name: "description", content: "Histórico e projeção dos dividendos dos seus FIIs." },
-      { property: "og:title", content: "Proventos — Maré FII" },
+      { property: "og:title", content: "Proventos — TrackFii" },
       { property: "og:description", content: "Histórico e projeção dos dividendos dos seus FIIs." },
     ],
   }),

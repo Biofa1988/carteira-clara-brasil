@@ -12,9 +12,9 @@ import { Logo } from "@/components/app/Logo";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Entrar — Maré FII" },
+      { title: "Entrar — TrackFii" },
       { name: "description", content: "Entre ou crie sua conta para acompanhar seus fundos imobiliários." },
-      { property: "og:title", content: "Entrar — Maré FII" },
+      { property: "og:title", content: "Entrar — TrackFii" },
       { property: "og:description", content: "Entre ou crie sua conta para acompanhar seus fundos imobiliários." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

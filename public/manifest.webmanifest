@@ -1,0 +1,16 @@
+{
+  "name": "TrackFii — Seus FIIs em tempo real",
+  "short_name": "TrackFii",
+  "description": "Carteira, proventos, metas e alertas dos seus fundos imobiliários com cotações da B3.",
+  "lang": "pt-BR",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0c2340",
+  "theme_color": "#0c2340",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

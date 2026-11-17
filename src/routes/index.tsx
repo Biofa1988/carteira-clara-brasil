@@ -3,13 +3,14 @@ import { ArrowRight, BellRing, Coins, PieChart, Target } from "lucide-react";
 import heroImg from "@/assets/hero-fii.jpg";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/app/Logo";
+import { InstallAppButton } from "@/components/app/InstallAppButton";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Maré FII — Acompanhe seus fundos imobiliários" },
+      { title: "TrackFii — Seus FIIs em tempo real" },
       { name: "description", content: "Controle sua carteira de FIIs, registre proventos, acompanhe cotações e alcance sua meta de renda passiva." },
-      { property: "og:title", content: "Maré FII — Acompanhe seus fundos imobiliários" },
+      { property: "og:title", content: "TrackFii — Seus FIIs em tempo real" },
       { property: "og:description", content: "Controle sua carteira de FIIs, registre proventos, acompanhe cotações e alcance sua meta de renda passiva." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -33,17 +34,20 @@ function Index() {
         <div className="absolute inset-0 -z-10 bg-gradient-hero" />
         <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5">
           <Logo />
-          <Button asChild variant="soft" size="sm">
-            <Link to="/auth">Entrar</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <InstallAppButton variant="ghost" iconOnly />
+            <Button asChild variant="soft" size="sm">
+              <Link to="/auth">Entrar</Link>
+            </Button>
+          </div>
         </header>
         <div className="mx-auto max-w-6xl px-4 pb-20 pt-24 md:pb-32 md:pt-40">
           <p className="animate-rise text-sm font-semibold uppercase tracking-[0.2em] text-primary">Fundos imobiliários</p>
           <h1 className="mt-4 max-w-2xl animate-rise text-4xl font-semibold leading-[1.05] md:text-6xl">
-            Sua renda passiva, <span className="text-gradient">na maré certa.</span>
+            Seus FIIs, <span className="text-gradient">em tempo real.</span>
           </h1>
           <p className="mt-5 max-w-lg animate-rise text-base text-muted-foreground md:text-lg">
-            Acompanhe cotações, dividendos e o crescimento da sua carteira de FIIs em um painel simples.
+            Cotações da B3 ao vivo, dividendos e o crescimento da sua carteira de fundos imobiliários em um painel simples.
           </p>
           <div className="mt-8 flex animate-rise flex-wrap gap-3">
             <Button asChild variant="hero" size="lg">
@@ -51,6 +55,7 @@ function Index() {
                 Começar agora <ArrowRight />
               </Link>
             </Button>
+            <InstallAppButton label="Baixar o app" size="lg" />
           </div>
         </div>
       </section>
@@ -67,7 +72,7 @@ function Index() {
         ))}
       </section>
       <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
-        Maré FII · Informações de cotação podem ter atraso. Não é recomendação de investimento.
+        TrackFii · Informações de cotação podem ter atraso. Não é recomendação de investimento.
       </footer>
     </div>
   );

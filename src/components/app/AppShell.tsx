@@ -5,6 +5,7 @@ import { LayoutDashboard, Wallet, Coins, Target, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Logo } from "./Logo";
+import { InstallAppButton } from "./InstallAppButton";
 
 const NAV = [
   { to: "/dashboard", label: "Resumo", icon: LayoutDashboard },
@@ -43,9 +44,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <Button variant="ghost" size="sm" onClick={signOut} aria-label="Sair">
-            <LogOut /> <span className="hidden sm:inline">Sair</span>
-          </Button>
+          <div className="flex items-center gap-1">
+            <InstallAppButton variant="ghost" iconOnly />
+            <Button variant="ghost" size="sm" onClick={signOut} aria-label="Sair">
+              <LogOut /> <span className="hidden sm:inline">Sair</span>
+            </Button>
+          </div>
         </div>
       </header>
 

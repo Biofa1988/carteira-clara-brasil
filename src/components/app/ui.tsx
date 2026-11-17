@@ -53,9 +53,11 @@ export function QuotesStatus({
   updatedAt,
   onRefresh,
   hasPositions,
+  marketOpen,
   className = "mb-6",
 }: {
   className?: string;
+  marketOpen: boolean;
   configured: boolean | null;
   loading: boolean;
   errors: string[];
@@ -77,11 +79,15 @@ export function QuotesStatus({
   }
   return (
     <div className={`${className} flex items-center justify-between gap-3 text-xs text-muted-foreground`}>
-      <span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-semibold ${marketOpen ? "bg-gain/15 text-gain" : "bg-muted text-muted-foreground"}`}>
+          <span className={`size-1.5 rounded-full ${marketOpen ? "animate-pulse bg-gain" : "bg-muted-foreground"}`} />
+          {marketOpen ? "B3 ao vivo" : "B3 fechada"}
+        </span>
         {loading
           ? "Atualizando cotações…"
           : updatedAt
-            ? `Cotações atualizadas às ${new Date(updatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+            ? `Atualizado às ${new Date(updatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}${marketOpen ? " · a cada minuto" : ""}`
             : ""}
         {errors.length > 0 && !loading && ` · sem cotação para ${errors.map((e) => e.split(":")[0]).join(", ")}`}
       </span>

@@ -19,9 +19,9 @@ import { PageHeader } from "@/components/app/ui";
 export const Route = createFileRoute("/_authenticated/metas")({
   head: () => ({
     meta: [
-      { title: "Metas e alertas — Maré FII" },
+      { title: "Metas e alertas — TrackFii" },
       { name: "description", content: "Defina sua meta de renda passiva e crie alertas de preço para FIIs." },
-      { property: "og:title", content: "Metas e alertas — Maré FII" },
+      { property: "og:title", content: "Metas e alertas — TrackFii" },
       { property: "og:description", content: "Defina sua meta de renda passiva e crie alertas de preço para FIIs." },
     ],
   }),

@@ -60,3 +60,19 @@ describe("isAlertTriggered", () => {
     expect(isAlertTriggered("above", 10, null)).toBe(false);
   });
 });
+
+import { isB3Open, quoteRefreshMs } from "./fii";
+
+describe("B3 market hours (Brasília time)", () => {
+  it("is open on a weekday at 16:41 BRT and refreshes every minute", () => {
+    const now = new Date("2026-11-17T19:41:00Z"); // Tue 16:41 BRT
+    expect(isB3Open(now)).toBe(true);
+    expect(quoteRefreshMs(now)).toBe(60_000);
+  });
+  it("is closed before 10:00 BRT, after 18:00 BRT and on weekends", () => {
+    expect(isB3Open(new Date("2026-11-17T12:59:00Z"))).toBe(false); // 09:59 BRT
+    expect(isB3Open(new Date("2026-11-17T21:00:00Z"))).toBe(false); // 18:00 BRT
+    expect(isB3Open(new Date("2026-11-21T15:00:00Z"))).toBe(false); // Saturday
+    expect(quoteRefreshMs(new Date("2026-11-21T15:00:00Z"))).toBe(900_000);
+  });
+});

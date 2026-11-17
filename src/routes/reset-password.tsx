@@ -10,10 +10,10 @@ import { Logo } from "@/components/app/Logo";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Nova senha — Maré FII" },
-      { name: "description", content: "Defina uma nova senha para sua conta Maré FII." },
-      { property: "og:title", content: "Nova senha — Maré FII" },
-      { property: "og:description", content: "Defina uma nova senha para sua conta Maré FII." },
+      { title: "Nova senha — TrackFii" },
+      { name: "description", content: "Defina uma nova senha para sua conta TrackFii." },
+      { property: "og:title", content: "Nova senha — TrackFii" },
+      { property: "og:description", content: "Defina uma nova senha para sua conta TrackFii." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },

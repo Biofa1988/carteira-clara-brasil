@@ -33,46 +33,46 @@ export const getQuotes = createServerFn({ method: "POST" })
 
     const quotes: Record<string, Quote> = {};
     const errors: string[] = [];
-    // Free plan allows one ticker per request.
-    await Promise.all(
-      data.tickers.map(async (ticker) => {
-        try {
-          const res = await fetch(`${BRAPI_URL}/${ticker}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (!res.ok) {
-            const body = await res.text();
-            console.error(`Quote request failed for ${ticker} [${res.status}]: ${body}`);
-            errors.push(`${ticker}: ${res.status}`);
-            return;
-          }
-          const json = (await res.json()) as {
-            results?: Array<{
-              symbol: string;
-              regularMarketPrice?: number;
-              regularMarketChangePercent?: number;
-              shortName?: string;
-              longName?: string;
-              regularMarketTime?: string;
-            }>;
-          };
-          const r = json.results?.[0];
-          if (r && typeof r.regularMarketPrice === "number") {
-            quotes[ticker] = {
-              price: r.regularMarketPrice,
-              changePercent:
-                typeof r.regularMarketChangePercent === "number" ? r.regularMarketChangePercent : null,
-              name: r.longName ?? r.shortName ?? null,
-              updatedAt: r.regularMarketTime ?? null,
-            };
-          } else {
-            errors.push(`${ticker}: sem cotação`);
-          }
-        } catch (e) {
-          console.error(`Quote request error for ${ticker}`, e);
-          errors.push(`${ticker}: erro`);
+    // brapi free plan: one ticker per request and one request at a time, so fetch sequentially and retry on 429.
+    for (const ticker of data.tickers) {
+      try {
+        let res: Response | null = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          res = await fetch(`${BRAPI_URL}/${ticker}`, { headers: { Authorization: `Bearer ${token}` } });
+          if (res.status !== 429) break;
+          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
         }
-      }),
-    );
+        if (!res || !res.ok) {
+          const body = res ? await res.text() : "";
+          console.error(`Quote request failed for ${ticker} [${res?.status}]: ${body}`);
+          errors.push(`${ticker}: ${res?.status ?? "erro"}`);
+          continue;
+        }
+        const json = (await res.json()) as {
+          results?: Array<{
+            symbol: string;
+            regularMarketPrice?: number;
+            regularMarketChangePercent?: number;
+            shortName?: string;
+            longName?: string;
+            regularMarketTime?: string;
+          }>;
+        };
+        const r = json.results?.[0];
+        if (r && typeof r.regularMarketPrice === "number") {
+          quotes[ticker] = {
+            price: r.regularMarketPrice,
+            changePercent: typeof r.regularMarketChangePercent === "number" ? r.regularMarketChangePercent : null,
+            name: r.longName ?? r.shortName ?? null,
+            updatedAt: r.regularMarketTime ?? null,
+          };
+        } else {
+          errors.push(`${ticker}: sem cotação`);
+        }
+      } catch (e) {
+        console.error(`Quote request error for ${ticker}`, e);
+        errors.push(`${ticker}: erro`);
+      }
+    }
     return { configured: true, quotes, errors };
   });
