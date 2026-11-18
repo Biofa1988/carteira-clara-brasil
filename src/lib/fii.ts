@@ -148,3 +148,76 @@ export function isB3Open(now: Date): boolean {
 export function quoteRefreshMs(now: Date): number {
   return isB3Open(now) ? 60_000 : 15 * 60_000;
 }
+
+// ---------- Radar score ----------
+
+export interface ScoreInput {
+  dy: number | null; // % 12 months
+  liquidity: number | null; // R$ per day
+  pvp: number | null;
+  ffoYield: number | null; // %
+  vacancy: number | null; // %
+}
+
+/** Weights of the TrackFii score. "coverage" (FFO yield ÷ DY) stands in for dividend growth, which free data sources don't provide. */
+export const SCORE_WEIGHTS = { dy: 40, liquidity: 25, pvp: 20, coverage: 10, vacancy: 5 } as const;
+
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+
+/** Each factor 0–1: DY 4%→0 … 12%→1; liquidity R$100k→0 … R$5M→1 (log); P/VP 1.20→0 … 0.80→1; coverage 0.6→0 … 1.0→1; vacancy 20%→0 … 0%→1. */
+export function scoreFactors(f: ScoreInput) {
+  const dy = f.dy != null && f.dy > 0 ? clamp01((f.dy - 4) / 8) : 0;
+  const liquidity = f.liquidity != null && f.liquidity > 0 ? clamp01((Math.log10(f.liquidity) - 5) / (Math.log10(5_000_000) - 5)) : 0;
+  const pvp = f.pvp != null && f.pvp > 0 ? clamp01((1.2 - f.pvp) / 0.4) : 0;
+  const coverage = f.dy != null && f.dy > 0 && f.ffoYield != null ? clamp01((f.ffoYield / f.dy - 0.6) / 0.4) : 0;
+  const vacancy = f.vacancy != null ? clamp01(1 - f.vacancy / 20) : 0;
+  return { dy, liquidity, pvp, coverage, vacancy };
+}
+
+/** TrackFii score 0–100 (integer). */
+export function fiiScore(f: ScoreInput): number {
+  const s = scoreFactors(f);
+  const w = SCORE_WEIGHTS;
+  return Math.round(s.dy * w.dy + s.liquidity * w.liquidity + s.pvp * w.pvp + s.coverage * w.coverage + s.vacancy * w.vacancy);
+}
+
+export type ScoreLabel = "Excelente" | "Muito bom" | "Bom" | "Regular" | "Atenção";
+
+export function scoreLabel(score: number): ScoreLabel {
+  if (score >= 90) return "Excelente";
+  if (score >= 80) return "Muito bom";
+  if (score >= 70) return "Bom";
+  if (score >= 60) return "Regular";
+  return "Atenção";
+}
+
+/** Radar only ranks funds with real distributions, a price, a P/VP and at least R$100k/day traded. */
+export function isRadarEligible(f: ScoreInput & { price: number | null }): boolean {
+  return (f.price ?? 0) > 0 && (f.dy ?? 0) > 0 && (f.pvp ?? 0) > 0 && (f.liquidity ?? 0) >= 100_000;
+}
+
+// ---------- Indicator alerts ----------
+
+export type AlertKind = "price" | "dy" | "pvp" | "change";
+
+export interface AlertMetrics {
+  price?: number | null;
+  dy?: number | null;
+  pvp?: number | null;
+  changePercent?: number | null;
+}
+
+/** price: above/below target · dy: DY ≥ target% · pvp: P/VP ≤ target · change: |daily change| ≥ target%. */
+export function isIndicatorAlertTriggered(kind: AlertKind, direction: "above" | "below", target: number, m: AlertMetrics): boolean {
+  const ok = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+  switch (kind) {
+    case "price":
+      return isAlertTriggered(direction, target, m.price);
+    case "dy":
+      return ok(m.dy) && m.dy >= target;
+    case "pvp":
+      return ok(m.pvp) && m.pvp > 0 && m.pvp <= target;
+    case "change":
+      return ok(m.changePercent) && Math.abs(m.changePercent) >= target;
+  }
+}

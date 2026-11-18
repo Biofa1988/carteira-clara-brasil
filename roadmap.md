@@ -10,3 +10,14 @@
 - [x] Cotações em tempo real da B3 (atualização mais frequente, inclui tickers dos alertas)
 - [x] Ícone do app + instalação na tela inicial (baixar o app)
 - [x] Corrigir rolagem lateral da Carteira no celular
+
+## Fase 2 (pedido "Retificando meu pedido")
+- [ ] Dados de mercado dos FIIs (DY, P/VP, liquidez, vacância, segmento) com cache
+- [ ] Tela de cada FII (indicadores, histórico de proventos, fatos relevantes)
+- [ ] Ranking de FIIs com filtros, busca e paginação
+- [ ] Radar de oportunidades com score próprio
+- [ ] Fatos relevantes (da carteira e do mercado)
+- [ ] Alertas por DY mínimo, P/VP alvo e oscilação diária
+- [ ] Assistente TrackFii AI
+- [ ] Privacidade, termos e exclusão de conta (LGPD)
+- [ ] Bloqueado/decisão do usuário: planos pagos, painel admin, login Microsoft, e-mail/push, tema claro, comparação com IFIX

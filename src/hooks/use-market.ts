@@ -1,0 +1,33 @@
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getMarket } from "@/lib/market.functions";
+import { fiiScore, isRadarEligible, scoreLabel, type ScoreLabel } from "@/lib/fii";
+import type { MarketRow } from "@/lib/fundamentus";
+
+export interface ScoredRow extends MarketRow {
+  score: number;
+  label: ScoreLabel;
+  eligible: boolean;
+}
+
+/** All FIIs with indicators + TrackFii score; cached for 10 minutes in the browser. */
+export function useMarket() {
+  const fetchMarket = useServerFn(getMarket);
+  const q = useQuery({
+    queryKey: ["market"],
+    queryFn: () => fetchMarket(),
+    staleTime: 10 * 60 * 1000,
+    refetchInterval: 15 * 60 * 1000,
+  });
+  const rows = useMemo<ScoredRow[]>(
+    () =>
+      (q.data?.rows ?? []).map((r) => {
+        const score = fiiScore(r);
+        return { ...r, score, label: scoreLabel(score), eligible: isRadarEligible(r) };
+      }),
+    [q.data],
+  );
+  const byTicker = useMemo(() => new Map(rows.map((r) => [r.ticker, r])), [rows]);
+  return { ...q, rows, byTicker, updatedAt: q.data?.updatedAt ?? null, stale: q.data?.stale ?? false };
+}

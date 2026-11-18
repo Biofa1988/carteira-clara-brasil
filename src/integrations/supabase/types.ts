@@ -68,12 +68,58 @@ export type Database = {
         }
         Relationships: []
       }
+      fii_market: {
+        Row: {
+          cap_rate: number | null
+          dy_12m: number | null
+          ffo_yield: number | null
+          liquidity: number | null
+          market_value: number | null
+          price: number | null
+          properties: number | null
+          pvp: number | null
+          segment: string | null
+          ticker: string
+          updated_at: string
+          vacancy: number | null
+        }
+        Insert: {
+          cap_rate?: number | null
+          dy_12m?: number | null
+          ffo_yield?: number | null
+          liquidity?: number | null
+          market_value?: number | null
+          price?: number | null
+          properties?: number | null
+          pvp?: number | null
+          segment?: string | null
+          ticker: string
+          updated_at?: string
+          vacancy?: number | null
+        }
+        Update: {
+          cap_rate?: number | null
+          dy_12m?: number | null
+          ffo_yield?: number | null
+          liquidity?: number | null
+          market_value?: number | null
+          price?: number | null
+          properties?: number | null
+          pvp?: number | null
+          segment?: string | null
+          ticker?: string
+          updated_at?: string
+          vacancy?: number | null
+        }
+        Relationships: []
+      }
       price_alerts: {
         Row: {
           active: boolean
           created_at: string
           direction: string
           id: string
+          kind: string
           target_price: number
           ticker: string
           user_id: string
@@ -83,6 +129,7 @@ export type Database = {
           created_at?: string
           direction?: string
           id?: string
+          kind?: string
           target_price: number
           ticker: string
           user_id?: string
@@ -92,6 +139,7 @@ export type Database = {
           created_at?: string
           direction?: string
           id?: string
+          kind?: string
           target_price?: number
           ticker?: string
           user_id?: string
