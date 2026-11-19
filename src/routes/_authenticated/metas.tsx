@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { alertsQuery, assetsQuery, currentUserId, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
-import { capitalNeededForGoal, goalProgress, isAlertTriggered, isValidTicker, normalizeTicker } from "@/lib/fii";
+import { capitalNeededForGoal, goalProgress, isValidTicker, normalizeTicker, type AlertKind } from "@/lib/fii";
+import { ALERT_KINDS, describeAlert, useAlertEvaluator } from "@/hooks/use-alert-eval";
+import { TickerLink } from "@/components/app/market";
 import { formatBRL, formatPct } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +46,8 @@ function Metas() {
   const [aTicker, setATicker] = useState("");
   const [aPrice, setAPrice] = useState("");
   const [aDir, setADir] = useState<"below" | "above">("below");
+  const [aKind, setAKind] = useState<AlertKind>("price");
+  const evaluate = useAlertEvaluator(p);
 
   const progress = goalProgress(p.totals.monthlyIncome, p.goal);
   const needed = capitalNeededForGoal(p.goal, p.totals.monthlyIncome, p.totals.patrimony);
@@ -70,9 +74,10 @@ function Metas() {
       const t = normalizeTicker(aTicker);
       if (!isValidTicker(t)) throw new Error("Ticker inválido (ex.: MXRF11)");
       const price = Number(aPrice.replace(",", "."));
-      if (!(price > 0)) throw new Error("Preço alvo inválido");
+      if (!(price > 0)) throw new Error("Valor alvo inválido");
       const userId = await currentUserId();
-      const { error } = await supabase.from("price_alerts").insert({ user_id: userId, ticker: t, target_price: price, direction: aDir });
+      const direction = aKind === "price" ? aDir : aKind === "pvp" ? "below" : "above";
+      const { error } = await supabase.from("price_alerts").insert({ user_id: userId, ticker: t, target_price: price, direction, kind: aKind });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -101,13 +106,6 @@ function Metas() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["alerts"] }),
     onError: (e: Error) => toast.error(e.message),
   });
-
-  const priceFor = (ticker: string) => {
-    const q = p.quotes[ticker];
-    if (q) return q.price;
-    const pos = p.positions.find((x) => x.ticker === ticker);
-    return pos && pos.priceSource === "manual" ? pos.price : null;
-  };
 
   return (
     <div className="grid gap-6">
@@ -146,9 +144,21 @@ function Metas() {
       </section>
 
       <section className="surface p-5">
-        <h2 className="flex items-center gap-2 text-lg font-semibold"><BellPlus className="size-5 text-primary" /> Novo alerta de preço</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><BellPlus className="size-5 text-primary" /> Novo alerta</h2>
+        <div className="mt-4 -mx-1 flex flex-wrap gap-2 px-1">
+          {(Object.keys(ALERT_KINDS) as AlertKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setAKind(k)}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${aKind === k ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+            >
+              {ALERT_KINDS[k].label}
+            </button>
+          ))}
+        </div>
         <form
-          className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end"
+          className={`mt-4 grid gap-3 sm:items-end ${aKind === "price" ? "sm:grid-cols-[1fr_1fr_auto_auto]" : "sm:grid-cols-[1fr_1fr_auto]"}`}
           onSubmit={(e) => {
             e.preventDefault();
             addAlert.mutate();
@@ -159,16 +169,22 @@ function Metas() {
             <Input id="al-t" placeholder="HGLG11" value={aTicker} onChange={(e) => setATicker(e.target.value.toUpperCase())} required />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="al-p">Preço alvo (R$)</Label>
-            <Input id="al-p" inputMode="decimal" value={aPrice} onChange={(e) => setAPrice(e.target.value)} required />
+            <Label htmlFor="al-p">
+              {aKind === "price" ? "Preço alvo (R$)" : aKind === "dy" ? "DY mínimo (% ao ano)" : aKind === "pvp" ? "P/VP máximo (ex.: 0,90)" : "Oscilação mínima (%)"}
+            </Label>
+            <Input id="al-p" inputMode="decimal" placeholder={aKind === "dy" ? "10" : aKind === "pvp" ? "0,90" : aKind === "change" ? "5" : ""} value={aPrice} onChange={(e) => setAPrice(e.target.value)} required />
           </div>
-          <ToggleGroup type="single" value={aDir} onValueChange={(v) => v && setADir(v as "below" | "above")} className="grid grid-cols-2 rounded-lg bg-muted p-1">
-            <ToggleGroupItem value="below" className="data-[state=on]:bg-secondary">Cair até</ToggleGroupItem>
-            <ToggleGroupItem value="above" className="data-[state=on]:bg-secondary">Subir até</ToggleGroupItem>
-          </ToggleGroup>
+          {aKind === "price" && (
+            <ToggleGroup type="single" value={aDir} onValueChange={(v) => v && setADir(v as "below" | "above")} className="grid grid-cols-2 rounded-lg bg-muted p-1">
+              <ToggleGroupItem value="below" className="data-[state=on]:bg-secondary">Cair até</ToggleGroupItem>
+              <ToggleGroupItem value="above" className="data-[state=on]:bg-secondary">Subir até</ToggleGroupItem>
+            </ToggleGroup>
+          )}
           <Button type="submit" variant="hero" disabled={addAlert.isPending}>Criar</Button>
         </form>
-        <p className="mt-3 text-xs text-muted-foreground">Os alertas aparecem no Resumo quando o preço atinge o alvo.</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Os alertas aparecem no Resumo quando a condição é atingida. Preço e oscilação usam a cotação ao vivo; DY e P/VP usam os indicadores diários.
+        </p>
       </section>
 
       <section className="grid gap-3">
@@ -176,19 +192,16 @@ function Metas() {
           <p className="text-sm text-muted-foreground">Nenhum alerta criado.</p>
         ) : (
           alerts.map((a) => {
-            const price = priceFor(a.ticker);
-            const hit = a.active && isAlertTriggered(a.direction as "above" | "below", Number(a.target_price), price);
+            const { hit, current } = evaluate(a);
             return (
               <article key={a.id} className={`surface flex items-center justify-between gap-3 p-4 ${hit ? "shadow-glow" : ""}`}>
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 font-semibold">
-                    {hit && <BellRing className="size-4 text-primary" />} {a.ticker}
-                    <span className="text-sm font-normal text-muted-foreground">
-                      {a.direction === "below" ? "cair até" : "subir até"} {formatBRL(Number(a.target_price))}
-                    </span>
+                    {hit && <BellRing className="size-4 text-primary" />} <TickerLink ticker={a.ticker} />
+                    <span className="text-sm font-normal text-muted-foreground">{describeAlert(a)}</span>
                   </p>
                   <p className="num mt-1 text-xs text-muted-foreground">
-                    Atual: {price != null ? formatBRL(price) : "sem cotação"}
+                    {current}
                     {hit && <span className="ml-2 font-semibold text-primary">Alvo atingido!</span>}
                   </p>
                 </div>

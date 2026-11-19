@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BellRing, Coins, PieChart, Target } from "lucide-react";
+import { ArrowRight, BellRing, Coins, FileText, PieChart, Radar, Sparkles, Trophy } from "lucide-react";
 import heroImg from "@/assets/hero-fii.jpg";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/app/Logo";
@@ -22,8 +22,11 @@ export const Route = createFileRoute("/")({
 const FEATURES = [
   { icon: PieChart, title: "Carteira viva", text: "Preço médio, cotação do dia e rentabilidade de cada fundo." },
   { icon: Coins, title: "Proventos", text: "Histórico mês a mês e estimativa da sua renda mensal." },
-  { icon: Target, title: "Meta de renda", text: "Veja quanto falta para viver de dividendos." },
-  { icon: BellRing, title: "Alertas de preço", text: "Saiba quando um FII chega no preço que você quer." },
+  { icon: Trophy, title: "Ranking de FIIs", text: "Maiores DY, menor P/VP, maior liquidez e menor vacância." },
+  { icon: Radar, title: "Radar de oportunidades", text: "Score próprio de 0 a 100 para encontrar bons fundos." },
+  { icon: BellRing, title: "Alertas", text: "Preço alvo, DY mínimo, P/VP e oscilações do dia." },
+  { icon: FileText, title: "Fatos relevantes", text: "Comunicados oficiais da B3 dos seus fundos." },
+  { icon: Sparkles, title: "TrackFii AI", text: "Pergunte sobre sua carteira e compare FIIs." },
 ];
 
 function Index() {
@@ -60,7 +63,7 @@ function Index() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-16 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-16 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((f) => (
           <div key={f.title} className="surface p-5">
             <span className="grid size-10 place-items-center rounded-lg bg-primary/15 text-primary">
@@ -72,7 +75,11 @@ function Index() {
         ))}
       </section>
       <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
-        TrackFii · Informações de cotação podem ter atraso. Não é recomendação de investimento.
+        <p>TrackFii · Informações de cotação podem ter atraso. Não é recomendação de investimento.</p>
+        <p className="mt-2 flex justify-center gap-4">
+          <Link to="/privacidade" className="hover:text-foreground">Política de privacidade</Link>
+          <Link to="/termos" className="hover:text-foreground">Termos de uso</Link>
+        </p>
       </footer>
     </div>
   );
