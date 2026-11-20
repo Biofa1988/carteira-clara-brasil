@@ -31,6 +31,7 @@ describe("parsers", () => {
     expect(d.pvp).toBe(0.9);
     expect(d.shares).toBe(28204047);
     expect(d.vacancy).toBe(0.1);
+    expect(d.mandate).toBeNull();
   });
   it("reads dividends and facts", () => {
     const divs = parseDividends(fx("proventos.html"));

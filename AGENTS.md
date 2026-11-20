@@ -36,4 +36,7 @@ use the editor.
 - Live B3 quotes come only from the `getQuotes` server function (`src/lib/quotes.functions.ts`) calling brapi with the `BRAPI_TOKEN` secret; when the token is missing it returns `configured: false` and the UI falls back to manual price, then average price. Refresh cadence comes from `quoteRefreshMs` in `src/lib/fii.ts` (B3 hours); alert tickers are quoted too.
 - Installability is manifest-only (`public/manifest.webmanifest` + icons, install button via `beforeinstallprompt`); no service worker or offline cache — avoids stale previews.
 - The app is dark-only; all colors are tokens in `src/styles.css` (no light/dark toggle).
+- FII market indicators come from Fundamentus HTML (parsed by pure functions in `src/lib/fundamentus.ts`, fixtures in `src/lib/__fixtures__`), cached in the shared `fii_market` table and refreshed by `getMarket` at most every 30 min; material facts come from Fundamentus per fund and B3 Fundos.NET for the market feed — free sources, since brapi free plan has no DY/P/VP/dividends.
+- Radar score, its weights, eligibility and indicator-alert rules live in `src/lib/fii.ts` (tests in `src/lib/score.test.ts`); UI only displays them.
+- TrackFii AI runs in `askAssistant` (`src/lib/assistant.functions.ts`) via `@lovable.dev/ai-gateway` Responses API; the server builds the portfolio/market context itself so the client never sends data it could forge.
 <!-- AGENT-MEMORY:END -->

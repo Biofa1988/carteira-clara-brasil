@@ -3,7 +3,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { BellRing, Plus, Wallet } from "lucide-react";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { alertsQuery, assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
-import { goalProgress, isAlertTriggered, monthlyDividends } from "@/lib/fii";
+import { goalProgress, monthlyDividends } from "@/lib/fii";
+import { describeAlert, useAlertEvaluator } from "@/hooks/use-alert-eval";
 import { formatBRL, formatPct, formatSignedPct } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -36,12 +37,8 @@ function Dashboard() {
   const { data: alerts } = useSuspenseQuery(alertsQuery);
   const { totals, positions } = p;
 
-  const triggered = alerts.filter((a) => {
-    if (!a.active) return false;
-    const pos = positions.find((x) => x.ticker === a.ticker);
-    const price = p.quotes[a.ticker]?.price ?? pos?.price;
-    return pos?.priceSource !== "cost" && isAlertTriggered(a.direction as "above" | "below", Number(a.target_price), price);
-  });
+  const evaluate = useAlertEvaluator(p);
+  const triggered = alerts.filter((a) => evaluate(a).hit);
 
   const bySegment = Object.values(
     positions.reduce<Record<string, { name: string; value: number }>>((acc, x) => {
@@ -102,7 +99,7 @@ function Dashboard() {
           <BellRing className="mt-0.5 size-4 shrink-0 text-primary" />
           <span>
             <strong>{triggered.length} alerta(s) atingido(s):</strong>{" "}
-            {triggered.map((a) => `${a.ticker} ${a.direction === "below" ? "≤" : "≥"} ${formatBRL(Number(a.target_price))}`).join(" · ")}
+            {triggered.map((a) => `${a.ticker} ${describeAlert(a)}`).join(" · ")}
           </span>
         </Link>
       )}

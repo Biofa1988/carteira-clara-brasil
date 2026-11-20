@@ -191,9 +191,14 @@ export function scoreLabel(score: number): ScoreLabel {
   return "Atenção";
 }
 
-/** Radar only ranks funds with real distributions, a price, a P/VP and at least R$100k/day traded. */
+/**
+ * Radar only ranks funds with real distributions, a price and at least R$100k/day traded.
+ * Outliers are left out: DY above 20% (usually one-off payouts) and P/VP outside 0.50–2.00 (distressed or atypical funds).
+ */
 export function isRadarEligible(f: ScoreInput & { price: number | null }): boolean {
-  return (f.price ?? 0) > 0 && (f.dy ?? 0) > 0 && (f.pvp ?? 0) > 0 && (f.liquidity ?? 0) >= 100_000;
+  const dy = f.dy ?? 0;
+  const pvp = f.pvp ?? 0;
+  return (f.price ?? 0) > 0 && dy > 0 && dy <= 20 && pvp >= 0.5 && pvp <= 2 && (f.liquidity ?? 0) >= 100_000;
 }
 
 // ---------- Indicator alerts ----------

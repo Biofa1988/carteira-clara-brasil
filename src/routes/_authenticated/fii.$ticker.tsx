@@ -90,7 +90,7 @@ function FiiPage() {
           <span className="num text-4xl font-semibold">{price != null ? formatBRL(price) : "—"}</span>
           {change != null && (
             <span className={`num text-sm font-semibold ${change >= 0 ? "text-gain" : "text-loss"}`}>
-              {change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(2)}% hoje
+              {change >= 0 ? "▲" : "▼"} {formatPctValue(Math.abs(change))} hoje
             </span>
           )}
           <span className="text-xs text-muted-foreground">{live ? "B3 · cotação ao vivo" : d.lastQuoteDate ? `Fechamento de ${formatDate(d.lastQuoteDate)}` : ""}</span>
@@ -161,7 +161,7 @@ function FiiPage() {
   );
 }
 
-function Metric({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "gain" }) {
+function Metric({ label, value, hint, tone }: { label: string; value: string; hint?: string | undefined; tone?: "gain" | undefined }) {
   return (
     <div className="surface min-w-0 p-4">
       <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>

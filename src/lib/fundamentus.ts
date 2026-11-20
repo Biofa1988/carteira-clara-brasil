@@ -144,7 +144,7 @@ export function parseDetail(ticker: string, html: string): FiiDetail {
     ticker,
     name: text("Nome", "Data últ cot"),
     segment: text("Segmento", "Max 52 sem"),
-    mandate: text("Mandato", "Segmento"),
+    mandate: text("Mandato", "Min 52 sem"),
     management: text("Gestão", "Vol $ méd (2m)"),
     price: num("Cotação"),
     lastQuoteDate: parseBRDate(get("Data últ cot")),

@@ -20,10 +20,10 @@ type SortKey = keyof typeof SORTS;
 const PAGE = 20;
 
 export const Route = createFileRoute("/_authenticated/mercado")({
-  validateSearch: (s: Record<string, unknown>): { ordem?: SortKey; q?: string; pagina?: number } => ({
-    ordem: typeof s.ordem === "string" && s.ordem in SORTS ? (s.ordem as SortKey) : undefined,
-    q: typeof s.q === "string" && s.q ? s.q.slice(0, 20) : undefined,
-    pagina: Number(s.pagina) > 1 ? Math.floor(Number(s.pagina)) : undefined,
+  validateSearch: (s: Record<string, unknown>): { ordem?: SortKey | undefined; q?: string | undefined; pagina?: number | undefined } => ({
+    ordem: typeof s["ordem"] === "string" && s["ordem"] in SORTS ? (s["ordem"] as SortKey) : undefined,
+    q: typeof s["q"] === "string" && s["q"] ? s["q"].slice(0, 20) : undefined,
+    pagina: Number(s["pagina"]) > 1 ? Math.floor(Number(s["pagina"])) : undefined,
   }),
   head: () => ({
     meta: [
@@ -56,7 +56,7 @@ function Mercado() {
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   const page = Math.min(pagina, pages);
   const slice = list.slice((page - 1) * PAGE, page * PAGE);
-  const setSearch = (next: { ordem?: SortKey; q?: string; pagina?: number }) =>
+  const setSearch = (next: { ordem?: SortKey | undefined; q?: string | undefined; pagina?: number | undefined }) =>
     navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
 
   return (

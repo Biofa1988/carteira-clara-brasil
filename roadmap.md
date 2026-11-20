@@ -12,12 +12,12 @@
 - [x] Corrigir rolagem lateral da Carteira no celular
 
 ## Fase 2 (pedido "Retificando meu pedido")
-- [ ] Dados de mercado dos FIIs (DY, P/VP, liquidez, vacância, segmento) com cache
-- [ ] Tela de cada FII (indicadores, histórico de proventos, fatos relevantes)
-- [ ] Ranking de FIIs com filtros, busca e paginação
-- [ ] Radar de oportunidades com score próprio
-- [ ] Fatos relevantes (da carteira e do mercado)
-- [ ] Alertas por DY mínimo, P/VP alvo e oscilação diária
-- [ ] Assistente TrackFii AI
-- [ ] Privacidade, termos e exclusão de conta (LGPD)
+- [x] Dados de mercado dos FIIs (DY, P/VP, liquidez, vacância, segmento) com cache
+- [x] Tela de cada FII (indicadores, histórico de proventos, fatos relevantes)
+- [x] Ranking de FIIs com filtros, busca e paginação
+- [x] Radar de oportunidades com score próprio
+- [x] Fatos relevantes (da carteira e do mercado)
+- [x] Alertas por DY mínimo, P/VP alvo e oscilação diária
+- [x] Assistente TrackFii AI
+- [x] Privacidade, termos e exclusão de conta (LGPD)
 - [ ] Bloqueado/decisão do usuário: planos pagos, painel admin, login Microsoft, e-mail/push, tema claro, comparação com IFIX

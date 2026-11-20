@@ -34,6 +34,13 @@ describe("isRadarEligible", () => {
     expect(isRadarEligible({ ...base, liquidity: 99_999 })).toBe(false);
     expect(isRadarEligible({ ...base, liquidity: 100_000 })).toBe(true);
   });
+  it("excludes outliers: DY above 20% or P/VP outside 0.50–2.00", () => {
+    const base = { price: 10, dy: 10, pvp: 0.9, ffoYield: 10, vacancy: 0, liquidity: 1e6 };
+    expect(isRadarEligible({ ...base, dy: 20 })).toBe(true);
+    expect(isRadarEligible({ ...base, dy: 20.1 })).toBe(false);
+    expect(isRadarEligible({ ...base, pvp: 0.49 })).toBe(false);
+    expect(isRadarEligible({ ...base, pvp: 2.01 })).toBe(false);
+  });
   it("excludes funds without distributions", () => {
     expect(isRadarEligible({ price: 10, dy: 0, pvp: 0.9, ffoYield: 10, vacancy: 0, liquidity: 1e6 })).toBe(false);
   });

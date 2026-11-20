@@ -11,8 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/app/ui";
 
 export const Route = createFileRoute("/_authenticated/assistente")({
-  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
-    q: typeof s.q === "string" && s.q.trim() ? s.q.slice(0, 300) : undefined,
+  validateSearch: (s: Record<string, unknown>): { q?: string | undefined } => ({
+    q: typeof s["q"] === "string" && s["q"].trim() ? s["q"].slice(0, 300) : undefined,
   }),
   head: () => ({
     meta: [

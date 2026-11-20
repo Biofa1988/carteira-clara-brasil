@@ -54,7 +54,7 @@ function Radar() {
           <Weight w={SCORE_WEIGHTS.vacancy} label="Vacância" hint="0% → máx. · 20% → 0" />
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Só entram fundos com dividendos, cotação e liquidez acima de R$100 mil por dia. Cobertura mede se o fundo gera caixa (FFO) suficiente para os
+          Só entram fundos com dividendos, liquidez acima de R$100 mil por dia, DY de até 20% e P/VP entre 0,50 e 2,00 (fora disso costumam ser casos atípicos). Cobertura mede se o fundo gera caixa (FFO) suficiente para os
           dividendos que paga. Não é recomendação de investimento.
         </p>
       </section>

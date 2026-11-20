@@ -16,7 +16,7 @@ export function DividendBars({ data, perShare = false }: { data: { label: string
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}>
         <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} interval="preserveStartEnd" />
-        <YAxis tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} width={48} tickFormatter={(v: number) => (perShare ? `R$${v.toFixed(2)}` : `R$${Math.round(v)}`)} />
+        <YAxis tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} width={perShare ? 60 : 48} tickFormatter={(v: number) => (perShare ? `R$ ${v.toFixed(2).replace(".", ",")}` : `R$${Math.round(v)}`)} />
         <Tooltip cursor={{ fill: "var(--muted)", opacity: 0.4 }} contentStyle={tooltipStyle} formatter={(v: number) => [formatBRL(v), perShare ? "Por cota" : "Proventos"]} />
         <Bar dataKey="total" radius={[6, 6, 0, 0]} fill="var(--chart-1)" />
       </BarChart>
