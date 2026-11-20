@@ -20,4 +20,5 @@
 - [x] Alertas por DY mínimo, P/VP alvo e oscilação diária
 - [x] Assistente TrackFii AI
 - [x] Privacidade, termos e exclusão de conta (LGPD)
-- [ ] Bloqueado/decisão do usuário: planos pagos, painel admin, login Microsoft, e-mail/push, tema claro, comparação com IFIX
+- [ ] Alertas por e-mail (aguardando o usuário configurar o domínio de envio)
+- [ ] Bloqueado/decisão do usuário: planos pagos, painel admin, login Microsoft, push, tema claro, comparação com IFIX
