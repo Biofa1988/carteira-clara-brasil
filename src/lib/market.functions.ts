@@ -6,7 +6,6 @@ import {
   parseDividends,
   parseFacts,
   parseFnet,
-  parseMarketTable,
   type DividendEvent,
   type FactItem,
   type FiiDetail,
@@ -81,29 +80,10 @@ export const getMarket = createServerFn({ method: "POST" })
     if (fresh) return { rows: cached.map(fromDb), updatedAt: newest, stale: false };
 
     try {
-      const rows = parseMarketTable(await fetchLatin1(`${FUNDAMENTUS}/fii_resultado.php`));
-      if (rows.length < 50) throw new Error(`market table looks wrong (${rows.length} rows)`);
-      const now = new Date().toISOString();
       // Market data is shared, read-only for users; only the server writes it.
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { error: upErr } = await supabaseAdmin.from("fii_market").upsert(
-        rows.map((r) => ({
-          ticker: r.ticker,
-          segment: r.segment,
-          price: r.price,
-          ffo_yield: r.ffoYield,
-          dy_12m: r.dy,
-          pvp: r.pvp,
-          market_value: r.marketValue,
-          liquidity: r.liquidity,
-          properties: r.properties == null ? null : Math.round(r.properties),
-          cap_rate: r.capRate,
-          vacancy: r.vacancy,
-          updated_at: now,
-        })),
-      );
-      if (upErr) console.error("fii_market upsert failed", upErr);
-      return { rows, updatedAt: now, stale: false };
+      const { refreshMarket } = await import("./market.server");
+      const r = await refreshMarket();
+      return { rows: r.rows, updatedAt: r.updatedAt, stale: false };
     } catch (e) {
       console.error("Market refresh failed", e);
       return { rows: cached.map(fromDb), updatedAt: newest, stale: true };
@@ -182,4 +162,41 @@ export const getPortfolioFacts = createServerFn({ method: "POST" })
     const items = results.flatMap((r) => (r.status === "fulfilled" ? r.value.slice(0, 10) : []));
     items.sort((a, b) => b.date.localeCompare(a.date));
     return { items: items.slice(0, 40) };
+  });
+
+export interface TickerEvents {
+  dividend: { key: string; date: string; value: number; comDate: string | null; payDate: string | null } | null;
+  fact: { key: string; date: string; kind: string; url: string } | null;
+}
+
+/** Latest announced dividend and latest material fact per fund, for "novo provento" / "novo fato relevante" alerts. */
+export const getTickerEvents = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { tickers: string[] }) => ({
+    tickers: Array.from(new Set((input?.tickers ?? []).map((t) => String(t).toUpperCase()).filter((t) => TICKER_RE.test(t)))).slice(0, 20),
+  }))
+  .handler(async ({ data }): Promise<Record<string, TickerEvents>> => {
+    const out: Record<string, TickerEvents> = {};
+    await Promise.all(
+      data.tickers.map(async (t) => {
+        const [div, fac] = await Promise.allSettled([
+          fetchLatin1(`${FUNDAMENTUS}/fii_proventos.php?papel=${t}&tipo=2`),
+          fetchLatin1(`${FUNDAMENTUS}/fii_fatos_relevantes.php?papel=${t}`),
+        ]);
+        const divs = div.status === "fulfilled" ? parseDividends(div.value) : [];
+        const latestDiv = divs
+          .map((d) => ({ ...d, date: d.comDate ?? d.payDate ?? "" }))
+          .filter((d) => d.date)
+          .sort((a, b) => b.date.localeCompare(a.date))[0];
+        const facts = fac.status === "fulfilled" ? parseFacts(fac.value, t) : [];
+        const latestFact = [...facts].sort((a, b) => b.date.localeCompare(a.date))[0];
+        out[t] = {
+          dividend: latestDiv
+            ? { key: `${latestDiv.date}|${latestDiv.value}`, date: latestDiv.date, value: latestDiv.value, comDate: latestDiv.comDate, payDate: latestDiv.payDate }
+            : null,
+          fact: latestFact ? { key: latestFact.id, date: latestFact.date, kind: latestFact.kind, url: latestFact.url } : null,
+        };
+      }),
+    );
+    return out;
   });

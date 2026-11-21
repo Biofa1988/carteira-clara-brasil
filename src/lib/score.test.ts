@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fiiScore, isIndicatorAlertTriggered, isRadarEligible, scoreLabel, SCORE_WEIGHTS } from "./fii";
+import { fiiScore, isEventAlertTriggered, isIndicatorAlertTriggered, isRadarEligible, scoreLabel, SCORE_WEIGHTS } from "./fii";
 
 describe("fiiScore", () => {
   it("weights add up to 100 (40 DY, 25 liquidez, 20 P/VP, 10 cobertura, 5 vacância)", () => {
@@ -62,5 +62,27 @@ describe("isIndicatorAlertTriggered", () => {
   it("price alert keeps its direction", () => {
     expect(isIndicatorAlertTriggered("price", "below", 100, { price: 99 })).toBe(true);
     expect(isIndicatorAlertTriggered("price", "above", 100, { price: 99 })).toBe(false);
+  });
+});
+
+describe("isEventAlertTriggered", () => {
+  const created = "2026-11-20T12:00:00Z"; // 20/11 09:00 in Brasília
+  it("fires for an event dated on or after the alert's creation day", () => {
+    expect(isEventAlertTriggered({ key: "f1", date: "2026-11-20T08:00" }, created, null)).toBe(true);
+    expect(isEventAlertTriggered({ key: "d1", date: "2026-12-01" }, created, null)).toBe(true);
+  });
+  it("ignores events from before the alert existed", () => {
+    expect(isEventAlertTriggered({ key: "f0", date: "2026-11-19T18:00" }, created, null)).toBe(false);
+  });
+  it("stops firing once that event is marked as seen, and fires again for the next one", () => {
+    expect(isEventAlertTriggered({ key: "f1", date: "2026-11-21" }, created, "f1")).toBe(false);
+    expect(isEventAlertTriggered({ key: "f2", date: "2026-11-22" }, created, "f1")).toBe(true);
+  });
+  it("uses Brasília time for the creation day", () => {
+    // 21/11 01:00 UTC is still 20/11 in Brasília
+    expect(isEventAlertTriggered({ key: "x", date: "2026-11-20" }, "2026-11-21T01:00:00Z", null)).toBe(true);
+  });
+  it("does nothing without an event", () => {
+    expect(isEventAlertTriggered(null, created, null)).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import heroImg from "@/assets/hero-fii.jpg";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/app/Logo";
 import { InstallAppButton } from "@/components/app/InstallAppButton";
+import { ThemeToggle } from "@/components/app/ThemeToggle";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -38,6 +39,7 @@ function Index() {
         <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5">
           <Logo />
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <InstallAppButton variant="ghost" iconOnly />
             <Button asChild variant="soft" size="sm">
               <Link to="/auth">Entrar</Link>

@@ -56,6 +56,17 @@ export const alertsQuery = queryOptions({
   },
 });
 
+/** Only drives showing the admin link; the admin page itself is verified on the server. */
+export const isAdminQuery = queryOptions({
+  queryKey: ["is-admin"],
+  queryFn: async () => {
+    const { data, error } = await supabase.from("user_roles").select("role").eq("role", "admin").maybeSingle();
+    if (error) return false;
+    return data != null;
+  },
+  staleTime: 10 * 60 * 1000,
+});
+
 export async function currentUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw new Error("Sessão expirada. Entre novamente.");

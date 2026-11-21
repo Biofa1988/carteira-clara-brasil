@@ -15,6 +15,20 @@
       "when": 1794960897778,
       "tag": "0001_market_data_and_alert_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795228084745,
+      "tag": "0002_admin_roles_sync_log_event_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795228158986,
+      "tag": "0003_alert_seen_event",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   Bell,
   Coins,
+  Gauge,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteMyAccount } from "@/lib/account.functions";
+import { isAdminQuery } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -41,6 +43,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Logo } from "./Logo";
 import { InstallAppButton } from "./InstallAppButton";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
   { to: "/dashboard", label: "Resumo", icon: LayoutDashboard, mobile: true },
@@ -59,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const deleteAccount = useServerFn(deleteMyAccount);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const { data: isAdmin } = useQuery(isAdminQuery);
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -101,6 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="flex items-center gap-1">
+            <ThemeToggle />
             <InstallAppButton variant="ghost" iconOnly />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -118,6 +123,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   ))}
                   <DropdownMenuSeparator />
                 </div>
+                {isAdmin && (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link to="/admin"><Gauge /> Painel administrativo</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuLabel>Conta</DropdownMenuLabel>
                 <DropdownMenuItem asChild>
                   <Link to="/privacidade"><ShieldCheck /> Privacidade</Link>

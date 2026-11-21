@@ -203,7 +203,10 @@ export function isRadarEligible(f: ScoreInput & { price: number | null }): boole
 
 // ---------- Indicator alerts ----------
 
-export type AlertKind = "price" | "dy" | "pvp" | "change";
+export type AlertKind = "price" | "dy" | "pvp" | "change" | "dividend" | "fact";
+
+/** Alerts that fire on a published event (new dividend, new material fact) instead of a market threshold. */
+export const isEventAlertKind = (k: string): k is "dividend" | "fact" => k === "dividend" || k === "fact";
 
 export interface AlertMetrics {
   price?: number | null;
@@ -224,5 +227,23 @@ export function isIndicatorAlertTriggered(kind: AlertKind, direction: "above" | 
       return ok(m.pvp) && m.pvp > 0 && m.pvp <= target;
     case "change":
       return ok(m.changePercent) && Math.abs(m.changePercent) >= target;
+    default:
+      return false;
   }
+}
+
+export interface TickerEvent {
+  key: string; // stable id of the event (fact document id, or data com + value for dividends)
+  date: string; // YYYY-MM-DD… of the event (data com for dividends, delivery date for facts)
+}
+
+/**
+ * Event alert fires when the fund's latest event is dated on/after the day the alert was created (São Paulo time)
+ * and the user hasn't marked that same event as seen.
+ */
+export function isEventAlertTriggered(event: TickerEvent | null | undefined, createdAtIso: string, seenEvent: string | null | undefined): boolean {
+  if (!event?.date) return false;
+  if (seenEvent && seenEvent === event.key) return false;
+  const createdDay = new Date(new Date(createdAtIso).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return event.date.slice(0, 10) >= createdDay;
 }
