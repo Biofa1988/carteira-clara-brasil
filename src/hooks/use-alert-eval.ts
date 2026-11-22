@@ -12,7 +12,7 @@ export interface AlertRow {
   active: boolean;
 }
 
-export const ALERT_KINDS: Record<AlertKind, { label: string; unit: string }> = {
+export const ALERT_KINDS: Record<Exclude<AlertKind, "dividend" | "fact">, { label: string; unit: string }> = {
   price: { label: "Preço alvo", unit: "R$" },
   dy: { label: "DY mínimo", unit: "%" },
   pvp: { label: "P/VP máximo", unit: "" },

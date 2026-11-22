@@ -146,7 +146,7 @@ function Metas() {
       <section className="surface p-5">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><BellPlus className="size-5 text-primary" /> Novo alerta</h2>
         <div className="mt-4 -mx-1 flex flex-wrap gap-2 px-1">
-          {(Object.keys(ALERT_KINDS) as AlertKind[]).map((k) => (
+          {(Object.keys(ALERT_KINDS) as (keyof typeof ALERT_KINDS)[]).map((k) => (
             <button
               key={k}
               type="button"
