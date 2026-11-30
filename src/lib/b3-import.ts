@@ -175,6 +175,28 @@ export function resolveImportSegments(result: B3ParseResult, market: SegmentSour
   return out;
 }
 
+/**
+ * Funds already in the portfolio that are still "Outros" and have a better type known
+ * (from the imported file or from market data). User-chosen segments are never overwritten.
+ */
+export function planSegmentFixes(
+  current: { ticker: string; segment?: string | null }[],
+  desired: Record<string, string>,
+): { ticker: string; segment: string }[] {
+  const seen = new Set<string>();
+  const out: { ticker: string; segment: string }[] = [];
+  for (const p of current) {
+    const ticker = p.ticker.toUpperCase();
+    if (seen.has(ticker)) continue;
+    seen.add(ticker);
+    if ((p.segment ?? "Outros") !== "Outros") continue;
+    const segment = desired[ticker];
+    if (!segment || segment === "Outros") continue;
+    out.push({ ticker, segment });
+  }
+  return out.sort((a, b) => a.ticker.localeCompare(b.ticker));
+}
+
 function tickerOf(v: B3Cell): string | null {
   const m = String(v ?? "")
     .toUpperCase()

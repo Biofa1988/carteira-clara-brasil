@@ -10,6 +10,7 @@ import {
   buildPositionSync,
   parseB3Sheets,
   parseCsvRows,
+  planSegmentFixes,
   resolveImportSegments,
   splitNewTrades,
   type B3Cell,
@@ -72,10 +73,11 @@ export function ImportB3Dialog({
   const sync = parsed?.format === "position" ? buildPositionSync(parsed.positions, positions, parsed.referenceDate) : null;
   const inserts = tradeSplit?.fresh ?? sync?.inserts ?? [];
   const total = inserts.reduce((s, t) => s + t.quantity * t.price, 0);
+  const segmentFixes = planSegmentFixes(positions, segments);
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (inserts.length === 0) throw new Error("Nenhuma operação nova para importar");
+      if (inserts.length === 0 && segmentFixes.length === 0) throw new Error("Nenhuma operação nova para importar");
       const userId = await currentUserId();
 
       const held = new Set(positions.map((p) => p.ticker));
@@ -88,6 +90,25 @@ export function ImportB3Dialog({
             { onConflict: "user_id,ticker", ignoreDuplicates: true },
           );
         if (assetError) throw assetError;
+      }
+
+      // Heal funds imported before type detection existed: only rows still marked "Outros".
+      if (segmentFixes.length > 0) {
+        const bySegment = new Map<string, string[]>();
+        for (const fix of segmentFixes) {
+          const list = bySegment.get(fix.segment) ?? [];
+          list.push(fix.ticker);
+          bySegment.set(fix.segment, list);
+        }
+        for (const [segment, tickers] of bySegment) {
+          const { error: fixError } = await supabase
+            .from("assets")
+            .update({ segment })
+            .eq("user_id", userId)
+            .eq("segment", "Outros")
+            .in("ticker", tickers);
+          if (fixError) throw fixError;
+        }
       }
 
       const rows = inserts.map((t) => ({
@@ -103,14 +124,19 @@ export function ImportB3Dialog({
         const { error: insertError } = await supabase.from("transactions").insert(rows.slice(i, i + 500));
         if (insertError) throw insertError;
       }
-      return inserts.length;
+      return { inserted: inserts.length, fixed: segmentFixes.length };
     },
-    onSuccess: (count) => {
-      toast.success(
-        parsed?.format === "position"
-          ? `${count} posição(ões) ajustada(s) a partir da B3`
-          : `${count} operação(ões) importada(s) da B3`,
-      );
+    onSuccess: ({ inserted, fixed }) => {
+      const parts: string[] = [];
+      if (inserted > 0) {
+        parts.push(
+          parsed?.format === "position"
+            ? `${inserted} posição(ões) ajustada(s)`
+            : `${inserted} operação(ões) importada(s)`,
+        );
+      }
+      if (fixed > 0) parts.push(`${fixed} tipo(s) identificado(s)`);
+      toast.success(parts.join(" · ") || "Importação concluída");
       qc.invalidateQueries({ queryKey: ["transactions"] });
       qc.invalidateQueries({ queryKey: ["assets"] });
       reset();
@@ -308,20 +334,35 @@ export function ImportB3Dialog({
                 </div>
               )}
 
+              {segmentFixes.length > 0 && (
+                <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs">
+                  {segmentFixes.length} fundo(s) que já estão na carteira ainda aparecem como “Outros”. Vou reclassificar:{" "}
+                  {segmentFixes
+                    .slice(0, 6)
+                    .map((f) => `${f.ticker} (${f.segment})`)
+                    .join(", ")}
+                  {segmentFixes.length > 6 ? "…" : ""}.
+                </p>
+              )}
+
               <Button
                 variant="hero"
                 size="lg"
                 onClick={() => mutation.mutate()}
-                disabled={inserts.length === 0 || mutation.isPending}
+                disabled={(inserts.length === 0 && segmentFixes.length === 0) || mutation.isPending}
               >
                 <Upload />
                 {mutation.isPending
                   ? "Importando…"
-                  : inserts.length === 0
-                    ? "Nada novo para importar"
-                    : `Importar ${inserts.length} ${kindLabel}(ões)`}
+                  : inserts.length > 0 && segmentFixes.length > 0
+                    ? `Importar ${inserts.length} ${kindLabel}(ões) e corrigir ${segmentFixes.length} tipo(s)`
+                    : inserts.length > 0
+                      ? `Importar ${inserts.length} ${kindLabel}(ões)`
+                      : segmentFixes.length > 0
+                        ? `Corrigir ${segmentFixes.length} tipo(s)`
+                        : "Nada novo para importar"}
               </Button>
-              {inserts.length === 0 && parsed.format === "trades" && (
+              {inserts.length === 0 && segmentFixes.length === 0 && parsed.format === "trades" && (
                 <p className="text-center text-xs text-muted-foreground">Todas as operações desta planilha já estão cadastradas.</p>
               )}
             </>

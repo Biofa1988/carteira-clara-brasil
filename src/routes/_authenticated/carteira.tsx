@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Download, FileSpreadsheet, Pencil, Plus, Tags, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { buildB3TradesCsv, buildPositionsCsv, type TxKind } from "@/lib/fii";
-import { assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
+import { planSegmentFixes, segmentFromMarket } from "@/lib/b3-import";
+import { getMarket } from "@/lib/market.functions";
+import { assetsQuery, currentUserId, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
 import { formatBRL, formatDate, formatNumber, formatSignedPct, todayISO } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,6 +73,7 @@ function Carteira() {
 
   const addBtn = <Button variant="hero"><Plus /> Operação</Button>;
   const canExport = p.positions.length > 0 || p.transactions.length > 0;
+  const missingTypes = p.positions.filter((x) => x.segment === "Outros").length;
   const existingTrades = p.transactions.map((t) => ({
     ticker: t.ticker,
     kind: t.kind as TxKind,
@@ -83,6 +87,45 @@ function Carteira() {
       <FileSpreadsheet /> Importar B3
     </Button>
   );
+
+  const fetchMarket = useServerFn(getMarket);
+  /** Fills the segment of funds still marked "Outros" using the market data (no file needed). */
+  const fixTypes = useMutation({
+    mutationFn: async () => {
+      const userId = await currentUserId();
+      const market = await fetchMarket();
+      const desired = Object.fromEntries(
+        market.rows.map((r) => [r.ticker.toUpperCase(), segmentFromMarket(r.segment) ?? "Outros"]),
+      );
+      const fixes = planSegmentFixes(p.positions, desired);
+      const bySegment = new Map<string, string[]>();
+      for (const fix of fixes) {
+        const list = bySegment.get(fix.segment) ?? [];
+        list.push(fix.ticker);
+        bySegment.set(fix.segment, list);
+      }
+      for (const [segment, tickers] of bySegment) {
+        const { error } = await supabase
+          .from("assets")
+          .update({ segment })
+          .eq("user_id", userId)
+          .eq("segment", "Outros")
+          .in("ticker", tickers);
+        if (error) throw error;
+      }
+      return { fixed: fixes.length, pending: p.positions.filter((x) => x.segment === "Outros").length };
+    },
+    onSuccess: ({ fixed, pending }) => {
+      if (fixed === 0) {
+        toast.info("Não encontrei um tipo melhor para os fundos restantes. Ajuste manualmente no lápis do fundo.");
+      } else {
+        const left = pending - fixed;
+        toast.success(`${fixed} fundo(s) classificado(s) por segmento${left > 0 ? ` · ${left} sem tipo` : ""}`);
+      }
+      qc.invalidateQueries({ queryKey: ["assets"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   function handleExportPositions() {
     if (p.positions.length === 0) return;
@@ -111,6 +154,11 @@ function Carteira() {
         subtitle={`${p.positions.length} fundo(s) · ${formatBRL(p.totals.patrimony)}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {missingTypes > 0 && (
+              <Button variant="ghost" onClick={() => fixTypes.mutate()} disabled={fixTypes.isPending}>
+                <Tags /> {fixTypes.isPending ? "Identificando…" : `Identificar tipos (${missingTypes})`}
+              </Button>
+            )}
             <ImportB3Dialog trigger={importBtn} positions={p.positions} transactions={existingTrades} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

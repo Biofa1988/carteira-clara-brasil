@@ -6,6 +6,7 @@ import {
   parseB3Number,
   parseB3Sheets,
   parseCsvRows,
+  planSegmentFixes,
   resolveImportSegments,
   segmentFromMarket,
   segmentFromProductName,
@@ -258,5 +259,21 @@ describe("segment detection", () => {
       IRIM11: "Papel (recebíveis)",
       KNRI11: "Lajes corporativas",
     });
+  });
+
+  it("fixes only funds still marked Outros", () => {
+    const fixes = planSegmentFixes(
+      [
+        { ticker: "HGLG11", segment: "Outros" },
+        { ticker: "XPML11", segment: "Shoppings" },
+        { ticker: "BTHF11", segment: null },
+        { ticker: "SNAG11" },
+      ],
+      { HGLG11: "Logística", XPML11: "Shoppings", BTHF11: "Outros", SNAG11: "Agro" },
+    );
+    expect(fixes).toEqual([
+      { ticker: "HGLG11", segment: "Logística" },
+      { ticker: "SNAG11", segment: "Agro" },
+    ]);
   });
 });
