@@ -29,4 +29,5 @@
 - [x] Painel administrativo (usuários, cache de mercado, sincronizações, atualização forçada)
 - [x] Modelo 100% gratuito, sem planos nem assinaturas
 - [x] Proventos a receber (anunciados + previsão do próximo pagamento)
+- [x] Importação da planilha da B3 (posição ou histórico de negociações, .xlsx/.csv)
 - [ ] Bloqueado/decisão do usuário: login Microsoft, push

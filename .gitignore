@@ -20,6 +20,13 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Planilhas privadas da B3 (não versionar dados da carteira)
+posicao-*.xlsx
+movimentacao-*.xlsx
+negociacao-*.xlsx
+*.xlsx
+*.csv
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

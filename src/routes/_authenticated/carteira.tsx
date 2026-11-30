@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { Download, FileSpreadsheet, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePortfolio } from "@/hooks/use-portfolio";
@@ -18,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, PageHeader, PriceBadge, QuotesStatus } from "@/components/app/ui";
 import { TransactionDialog } from "@/components/app/TransactionDialog";
 import { AssetDialog } from "@/components/app/AssetDialog";
+import { ImportB3Dialog } from "@/components/app/ImportB3Dialog";
 
 function downloadCsv(filename: string, content: string) {
   const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
@@ -69,6 +70,19 @@ function Carteira() {
 
   const addBtn = <Button variant="hero"><Plus /> Operação</Button>;
   const canExport = p.positions.length > 0 || p.transactions.length > 0;
+  const existingTrades = p.transactions.map((t) => ({
+    ticker: t.ticker,
+    kind: t.kind as TxKind,
+    quantity: Number(t.quantity),
+    price: Number(t.price),
+    fees: Number(t.fees),
+    trade_date: t.trade_date,
+  }));
+  const importBtn = (
+    <Button variant="soft">
+      <FileSpreadsheet /> Importar B3
+    </Button>
+  );
 
   function handleExportPositions() {
     if (p.positions.length === 0) return;
@@ -97,6 +111,7 @@ function Carteira() {
         subtitle={`${p.positions.length} fundo(s) · ${formatBRL(p.totals.patrimony)}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <ImportB3Dialog trigger={importBtn} positions={p.positions} transactions={existingTrades} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="soft" disabled={!canExport}>
@@ -138,7 +153,20 @@ function Carteira() {
               icon={<Wallet className="size-6" />}
               title="Nenhuma posição ainda"
               text="Adicione uma compra para começar a acompanhar seus FIIs."
-              action={<TransactionDialog existingTickers={tickers} trigger={addBtn} />}
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <ImportB3Dialog
+                    trigger={
+                      <Button variant="soft">
+                        <FileSpreadsheet /> Importar da B3
+                      </Button>
+                    }
+                    positions={p.positions}
+                    transactions={existingTrades}
+                  />
+                  <TransactionDialog existingTickers={tickers} trigger={addBtn} />
+                </div>
+              }
             />
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
