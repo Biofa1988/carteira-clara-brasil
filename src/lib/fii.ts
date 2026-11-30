@@ -113,6 +113,40 @@ export function dividendsLast12m(divs: DividendInput[], today: Date): number {
   return round2(monthlyDividends(divs, 12, today).reduce((s, m) => s + m.total, 0));
 }
 
+export interface FundDividendInput {
+  ticker: string;
+  payDate: string | null; // YYYY-MM-DD
+  value: number; // per share
+}
+
+/**
+ * Monthly dividends (R$) that today's position would have received over the last `months` calendar
+ * months, using the funds' public payment history. The current quantity is used on purpose: position
+ * snapshots imported from the B3 have no historical trades, so a quantity-at-date rule would show zero.
+ */
+export function monthlyFundDividends(
+  divs: FundDividendInput[],
+  holdings: { ticker: string; quantity: number }[],
+  months: number,
+  today: Date,
+): { month: string; label: string; total: number }[] {
+  const keys: string[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    keys.push(monthKey(new Date(today.getFullYear(), today.getMonth() - i, 1)));
+  }
+  const totals = new Map(keys.map((k) => [k, 0]));
+  const quantities = new Map(holdings.map((h) => [normalizeTicker(h.ticker), Number(h.quantity) || 0]));
+  for (const d of divs) {
+    if (!d.payDate || !(Number(d.value) > 0)) continue;
+    const key = d.payDate.slice(0, 7);
+    if (!totals.has(key)) continue;
+    const quantity = quantities.get(normalizeTicker(d.ticker)) ?? 0;
+    if (quantity <= 0) continue;
+    totals.set(key, (totals.get(key) ?? 0) + Number(d.value) * quantity);
+  }
+  return keys.map((k) => ({ month: k, label: monthLabel(k), total: round2(totals.get(k) ?? 0) }));
+}
+
 /** Dividend yield (%) that the last 12 months of dividends represent at a price. */
 export function dividendYieldOnPrice(dividendPerShare12m: number, price: number): number | null {
   if (!(price > 0) || !(dividendPerShare12m > 0)) return null;

@@ -7,6 +7,7 @@ import {
   estimatedUpcomingDividends,
   goalProgress,
   isAlertTriggered,
+  monthlyFundDividends,
   priceCeiling,
   projectedMonthlyIncome,
   quantityHeldAt,
@@ -125,6 +126,40 @@ describe("isAlertTriggered", () => {
     expect(isAlertTriggered("below", 10, 10.01)).toBe(false);
     expect(isAlertTriggered("above", 10, 10)).toBe(true);
     expect(isAlertTriggered("above", 10, null)).toBe(false);
+  });
+});
+
+describe("monthlyFundDividends", () => {
+  it("uses the current position and keeps only the last 12 months", () => {
+    const months = monthlyFundDividends(
+      [
+        { ticker: "hglg11", payDate: "2026-11-14", value: 1.1 },
+        { ticker: "HGLG11", payDate: "2026-10-15", value: 1 },
+        { ticker: "MXRF11", payDate: "2026-09-15", value: 0.1 }, // not in the portfolio
+        { ticker: "HGLG11", payDate: "2025-10-15", value: 9 }, // older than 12 months
+        { ticker: "HGLG11", payDate: null, value: 9 }, // no payment date
+      ],
+      [{ ticker: "HGLG11", quantity: 10 }],
+      12,
+      new Date(2026, 10, 30),
+    );
+    expect(months).toHaveLength(12);
+    expect(months[0]!.month).toBe("2025-12");
+    expect(months[11]!.month).toBe("2026-11");
+    expect(months.find((m) => m.month === "2026-11")!.total).toBe(11);
+    expect(months.find((m) => m.month === "2026-10")!.total).toBe(10);
+    expect(months.find((m) => m.month === "2026-09")!.total).toBe(0);
+    expect(months.reduce((s, m) => s + m.total, 0)).toBe(21);
+  });
+
+  it("rounds the monthly total to cents", () => {
+    const months = monthlyFundDividends(
+      [{ ticker: "MXRF11", payDate: "2026-11-10", value: 0.1 }],
+      [{ ticker: "MXRF11", quantity: 3 }],
+      12,
+      new Date(2026, 10, 30),
+    );
+    expect(months.find((m) => m.month === "2026-11")!.total).toBe(0.3);
   });
 });
 
