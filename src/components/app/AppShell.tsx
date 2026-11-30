@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -13,6 +13,7 @@ import {
   Menu,
   Radar,
   ScrollText,
+  Settings2,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteMyAccount } from "@/lib/account.functions";
+import { isAdminQuery } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -60,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const deleteAccount = useServerFn(deleteMyAccount);
+  const { data: isAdmin } = useQuery(isAdminQuery);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -123,6 +126,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <DropdownMenuSeparator />
                 </div>
                 <DropdownMenuLabel>Conta</DropdownMenuLabel>
+                {isAdmin && (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link to="/admin"><Settings2 /> Administração</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem asChild>
                   <Link to="/privacidade"><ShieldCheck /> Privacidade</Link>
                 </DropdownMenuItem>

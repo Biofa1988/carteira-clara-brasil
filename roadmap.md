@@ -21,4 +21,10 @@
 - [x] Assistente TrackFii AI
 - [x] Privacidade, termos e exclusão de conta (LGPD)
 - [ ] Alertas por e-mail (aguardando o usuário configurar o domínio de envio)
-- [ ] Bloqueado/decisão do usuário: planos pagos, painel admin, login Microsoft, push, tema claro, comparação com IFIX
+
+## Fase 3
+- [x] Exportação CSV da carteira para a B3
+- [x] Relatório IRPF (proventos isentos, ganho de capital e exportação CSV)
+- [x] Comparação com o IFIX no Resumo (12 meses, retorno total)
+- [x] Painel administrativo (usuários, cache de mercado, sincronizações, atualização forçada)
+- [ ] Bloqueado/decisão do usuário: planos pagos, login Microsoft, push

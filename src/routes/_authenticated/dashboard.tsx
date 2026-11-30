@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState, PriceBadge, QuotesStatus, Stat } from "@/components/app/ui";
 import { AllocationDonut, DividendBars } from "@/components/app/charts";
+import { BenchmarkSection } from "@/components/app/BenchmarkSection";
 import { TransactionDialog } from "@/components/app/TransactionDialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -156,6 +157,8 @@ function Dashboard() {
           ))}
         </ul>
       </section>
+
+      <BenchmarkSection hasPositions={positions.length > 0} />
     </div>
   );
 }
