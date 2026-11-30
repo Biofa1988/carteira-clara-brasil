@@ -248,6 +248,206 @@ export function isEventAlertTriggered(event: TickerEvent | null | undefined, cre
   return event.date.slice(0, 10) >= createdDay;
 }
 
+// ---------- IRPF ----------
+
+/** Aliquota fixa de IR sobre ganho de capital em FIIs (20%). */
+export const IRPF_FII_TAX_RATE = 0.2;
+
+export interface IrpfSellEvent {
+  ticker: string;
+  trade_date: string; // YYYY-MM-DD
+  quantity: number;
+  salePrice: number; // preco de venda por cota
+  avgPrice: number; // preco medio na data da venda
+  fees: number; // corretagem e emolumentos da venda
+  grossProceeds: number; // quantity * salePrice
+  costBasis: number; // quantity * avgPrice
+  gain: number; // grossProceeds - costBasis - fees (pode ser negativo)
+  taxDue: number; // max(0, gain * 0.20), compensando prejuizo acumulado
+  yearMonth: string; // YYYY-MM
+}
+
+export interface IrpfYearSummary {
+  year: number;
+  dividends: number; // total isento (cod 26 Rendimentos Isentos)
+  grossGain: number; // soma dos lucros brutos em vendas
+  grossLoss: number; // soma dos prejuizos em vendas
+  netGain: number; // grossGain - grossLoss (liquido compensavel)
+  taxDue: number; // imposto total a pagar no ano
+  carryoverLoss: number; // prejuizo restante a compensar nos anos seguintes
+  sells: IrpfSellEvent[];
+  dividendsByTicker: Record<string, number>;
+}
+
+/**
+ * Calcula eventos de venda para fins de IRPF.
+ * Regras: aliquota 20% sobre lucro liquido (preco venda - preco medio - taxas).
+ * Prejuizo e compensado no mesmo mes e transportado para meses seguintes no mesmo ano;
+ * saldo negativo de um ano e transportado para o ano seguinte.
+ * Dividendos de FII sao isentos (Lei 11.033/2004) mas devem ser declarados (cod 26).
+ */
+export function computeIrpf(
+  txs: TxInput[],
+  divs: DividendInput[],
+  referenceYear?: number,
+): IrpfYearSummary[] {
+  const sorted = [...txs].sort((a, b) => a.trade_date.localeCompare(b.trade_date));
+
+  // Rastreia posicoes e preco medio por ticker ao longo do tempo
+  const posMap = new Map<string, { quantity: number; invested: number }>();
+  const sellEvents: IrpfSellEvent[] = [];
+
+  for (const tx of sorted) {
+    const t = normalizeTicker(tx.ticker);
+    const pos = posMap.get(t) ?? { quantity: 0, invested: 0 };
+    const qty = Number(tx.quantity);
+    const price = Number(tx.price);
+    const fees = Number(tx.fees) || 0;
+
+    if (tx.kind === "buy") {
+      pos.invested += qty * price + fees;
+      pos.quantity += qty;
+    } else {
+      const sellQty = Math.min(qty, pos.quantity);
+      const avg = pos.quantity > 0 ? pos.invested / pos.quantity : 0;
+      const grossProceeds = round2(sellQty * price);
+      const costBasis = round2(sellQty * avg);
+      const gain = round2(grossProceeds - costBasis - fees);
+      pos.invested -= sellQty * avg;
+      pos.quantity -= sellQty;
+      if (pos.quantity <= 1e-9) {
+        pos.quantity = 0;
+        pos.invested = 0;
+      }
+      sellEvents.push({
+        ticker: t,
+        trade_date: tx.trade_date,
+        quantity: sellQty,
+        salePrice: price,
+        avgPrice: round2(avg),
+        fees,
+        grossProceeds,
+        costBasis,
+        gain,
+        taxDue: 0, // calculado por ano abaixo
+        yearMonth: tx.trade_date.slice(0, 7),
+      });
+    }
+    posMap.set(t, pos);
+  }
+
+  // Agrupa por ano e aplica compensacao de prejuizo
+  const years = Array.from(
+    new Set([
+      ...sellEvents.map((e) => Number(e.trade_date.slice(0, 4))),
+      ...divs.map((d) => Number(d.pay_date.slice(0, 4))),
+    ]),
+  ).sort();
+
+  const filtered = referenceYear ? years.filter((y) => y === referenceYear) : years;
+
+  let carryoverLoss = 0;
+  const summaries: IrpfYearSummary[] = [];
+
+  for (const year of years) {
+    const yearSells = sellEvents.filter((e) => Number(e.trade_date.slice(0, 4)) === year);
+    const yearDivs = divs.filter((d) => Number(d.pay_date.slice(0, 4)) === year);
+
+    // Compensacao de prejuizo mes a mes dentro do ano
+    let accumulated = carryoverLoss; // comeca negativo quando ha prejuizo anterior
+    for (const ev of yearSells) {
+      const withCompensation = round2(ev.gain + accumulated);
+      if (withCompensation > 0) {
+        ev.taxDue = round2(withCompensation * IRPF_FII_TAX_RATE);
+        accumulated = 0;
+      } else {
+        ev.taxDue = 0;
+        accumulated = withCompensation; // resta ainda negativo
+      }
+    }
+
+    const grossGain = round2(yearSells.filter((e) => e.gain > 0).reduce((s, e) => s + e.gain, 0));
+    const grossLoss = round2(
+      Math.abs(yearSells.filter((e) => e.gain < 0).reduce((s, e) => s + e.gain, 0)),
+    );
+    const netGain = round2(grossGain - grossLoss + (carryoverLoss < 0 ? carryoverLoss : 0));
+    const taxDue = round2(yearSells.reduce((s, e) => s + e.taxDue, 0));
+    const newCarryover = accumulated < 0 ? accumulated : 0;
+    carryoverLoss = newCarryover;
+
+    const dividendsByTicker: Record<string, number> = {};
+    let dividends = 0;
+    for (const d of yearDivs) {
+      const t = normalizeTicker(d.ticker);
+      dividendsByTicker[t] = round2((dividendsByTicker[t] ?? 0) + Number(d.amount));
+      dividends = round2(dividends + Number(d.amount));
+    }
+
+    if (filtered.includes(year)) {
+      summaries.push({
+        year,
+        dividends,
+        grossGain,
+        grossLoss,
+        netGain: Math.max(0, netGain),
+        taxDue,
+        carryoverLoss: Math.abs(newCarryover),
+        sells: yearSells,
+        dividendsByTicker,
+      });
+    }
+  }
+
+  return summaries;
+}
+
+/** Gera CSV de IRPF: aba de proventos isentos e aba de ganhos de capital. */
+export function buildIrpfCsv(summary: IrpfYearSummary): string {
+  const lines: string[] = [];
+
+  lines.push(`${CSV_BOM}TrackFii — Relatório IRPF ${summary.year}`);
+  lines.push("");
+
+  // Secao 1: Rendimentos Isentos (cod 26)
+  lines.push("=== RENDIMENTOS ISENTOS E NÃO TRIBUTÁVEIS (Código 26) ===");
+  lines.push("Ticker;Proventos Recebidos (R$)");
+  for (const [ticker, amt] of Object.entries(summary.dividendsByTicker).sort()) {
+    lines.push(`${csvEscapeText(ticker)};${csvDecimal(amt, 2)}`);
+  }
+  lines.push(`TOTAL;${csvDecimal(summary.dividends, 2)}`);
+  lines.push("");
+
+  // Secao 2: Ganho de capital em vendas
+  lines.push("=== RENDA VARIÁVEL — OPERAÇÕES EM BOLSA (FIIs) ===");
+  lines.push(
+    "Data;Ticker;Qtd Vendida;Preço Médio (R$);Preço Venda (R$);Taxas (R$);Custo (R$);Receita Bruta (R$);Ganho/Perda (R$);IR Devido (20%) (R$)",
+  );
+  for (const ev of summary.sells) {
+    lines.push(
+      [
+        formatB3Date(ev.trade_date),
+        csvEscapeText(ev.ticker),
+        csvDecimal(ev.quantity),
+        csvDecimal(ev.avgPrice, 2),
+        csvDecimal(ev.salePrice, 2),
+        csvDecimal(ev.fees, 2),
+        csvDecimal(ev.costBasis, 2),
+        csvDecimal(ev.grossProceeds, 2),
+        csvDecimal(ev.gain, 2),
+        csvDecimal(ev.taxDue, 2),
+      ].join(";"),
+    );
+  }
+  lines.push("");
+  lines.push(`Lucro bruto total;${csvDecimal(summary.grossGain, 2)}`);
+  lines.push(`Prejuízo bruto total;${csvDecimal(summary.grossLoss, 2)}`);
+  lines.push(`Ganho líquido (após compensação);${csvDecimal(summary.netGain, 2)}`);
+  lines.push(`IR total devido no ano (20%);${csvDecimal(summary.taxDue, 2)}`);
+  lines.push(`Saldo de prejuízo a compensar (anos futuros);${csvDecimal(summary.carryoverLoss, 2)}`);
+
+  return lines.join("\r\n");
+}
+
 // ---------- B3 CSV export ----------
 
 const CSV_BOM = "\uFEFF";

@@ -19,6 +19,7 @@ import { Route as AuthenticatedAssistenteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedCarteiraRouteImport } from './routes/_authenticated/carteira'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedFatosRouteImport } from './routes/_authenticated/fatos'
+import { Route as AuthenticatedIrpfRouteImport } from './routes/_authenticated/irpf'
 import { Route as AuthenticatedMercadoRouteImport } from './routes/_authenticated/mercado'
 import { Route as AuthenticatedMetasRouteImport } from './routes/_authenticated/metas'
 import { Route as AuthenticatedProventosRouteImport } from './routes/_authenticated/proventos'
@@ -74,6 +75,11 @@ const AuthenticatedFatosRoute = AuthenticatedFatosRouteImport.update({
   path: '/fatos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedIrpfRoute = AuthenticatedIrpfRouteImport.update({
+  id: '/irpf',
+  path: '/irpf',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMercadoRoute = AuthenticatedMercadoRouteImport.update({
   id: '/mercado',
   path: '/mercado',
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/carteira': typeof AuthenticatedCarteiraRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/fatos': typeof AuthenticatedFatosRoute
+  '/irpf': typeof AuthenticatedIrpfRoute
   '/mercado': typeof AuthenticatedMercadoRoute
   '/metas': typeof AuthenticatedMetasRoute
   '/proventos': typeof AuthenticatedProventosRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/carteira': typeof AuthenticatedCarteiraRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/fatos': typeof AuthenticatedFatosRoute
+  '/irpf': typeof AuthenticatedIrpfRoute
   '/mercado': typeof AuthenticatedMercadoRoute
   '/metas': typeof AuthenticatedMetasRoute
   '/proventos': typeof AuthenticatedProventosRoute
@@ -144,6 +152,7 @@ export interface FileRoutesById {
   '/_authenticated/carteira': typeof AuthenticatedCarteiraRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/fatos': typeof AuthenticatedFatosRoute
+  '/_authenticated/irpf': typeof AuthenticatedIrpfRoute
   '/_authenticated/mercado': typeof AuthenticatedMercadoRoute
   '/_authenticated/metas': typeof AuthenticatedMetasRoute
   '/_authenticated/proventos': typeof AuthenticatedProventosRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/carteira'
     | '/dashboard'
     | '/fatos'
+    | '/irpf'
     | '/mercado'
     | '/metas'
     | '/proventos'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/carteira'
     | '/dashboard'
     | '/fatos'
+    | '/irpf'
     | '/mercado'
     | '/metas'
     | '/proventos'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/_authenticated/carteira'
     | '/_authenticated/dashboard'
     | '/_authenticated/fatos'
+    | '/_authenticated/irpf'
     | '/_authenticated/mercado'
     | '/_authenticated/metas'
     | '/_authenticated/proventos'
@@ -283,6 +295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFatosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/irpf': {
+      id: '/_authenticated/irpf'
+      path: '/irpf'
+      fullPath: '/irpf'
+      preLoaderRoute: typeof AuthenticatedIrpfRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/mercado': {
       id: '/_authenticated/mercado'
       path: '/mercado'
@@ -326,6 +345,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCarteiraRoute: typeof AuthenticatedCarteiraRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedFatosRoute: typeof AuthenticatedFatosRoute
+  AuthenticatedIrpfRoute: typeof AuthenticatedIrpfRoute
   AuthenticatedMercadoRoute: typeof AuthenticatedMercadoRoute
   AuthenticatedMetasRoute: typeof AuthenticatedMetasRoute
   AuthenticatedProventosRoute: typeof AuthenticatedProventosRoute
@@ -338,6 +358,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCarteiraRoute: AuthenticatedCarteiraRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedFatosRoute: AuthenticatedFatosRoute,
+  AuthenticatedIrpfRoute: AuthenticatedIrpfRoute,
   AuthenticatedMercadoRoute: AuthenticatedMercadoRoute,
   AuthenticatedMetasRoute: AuthenticatedMetasRoute,
   AuthenticatedProventosRoute: AuthenticatedProventosRoute,

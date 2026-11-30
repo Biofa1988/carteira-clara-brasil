@@ -64,6 +64,7 @@ describe("isAlertTriggered", () => {
 import {
   buildB3TradesCsv,
   buildPositionsCsv,
+  computeIrpf,
   isB3Open,
   quoteRefreshMs,
 } from "./fii";
@@ -130,5 +131,45 @@ describe("B3 CSV export", () => {
     );
     expect(lines[1]).toBe("15/03/2026;Venda;Mercado à Vista;HGLG11;4;160,50;1,25;642,00");
     expect(lines[2]).toBe("02/01/2026;Compra;Mercado à Vista;MXRF11;100;10,00;0,00;1000,00");
+  });
+});
+
+describe("IRPF FII", () => {
+  it("lucro em venda gera IR de 20% sobre o ganho líquido", () => {
+    const txs = [
+      { ticker: "MXRF11", kind: "buy" as const, quantity: 100, price: 10, fees: 0, trade_date: "2026-01-02" },
+      { ticker: "MXRF11", kind: "sell" as const, quantity: 50, price: 14, fees: 10, trade_date: "2026-06-15" },
+    ];
+    // custo: 50*10=500, receita: 50*14=700, taxas: 10 → ganho: 190, IR: 38
+    const [s] = computeIrpf(txs, [], 2026);
+    expect(s).toBeDefined();
+    expect(s!.grossGain).toBeCloseTo(190, 2);
+    expect(s!.taxDue).toBeCloseTo(38, 2);
+    expect(s!.carryoverLoss).toBe(0);
+  });
+
+  it("prejuízo é compensado no mesmo ano e sobra é transportada", () => {
+    const txs = [
+      { ticker: "HGLG11", kind: "buy" as const, quantity: 10, price: 150, fees: 0, trade_date: "2026-01-05" },
+      { ticker: "HGLG11", kind: "sell" as const, quantity: 5, price: 120, fees: 0, trade_date: "2026-04-10" },
+      { ticker: "MXRF11", kind: "buy" as const, quantity: 100, price: 10, fees: 0, trade_date: "2026-01-02" },
+      { ticker: "MXRF11", kind: "sell" as const, quantity: 50, price: 12, fees: 0, trade_date: "2026-06-01" },
+    ];
+    // HGLG prejuizo: 5*(120-150)=-150; MXRF lucro: 50*(12-10)=100; net= -50 → sem IR, carryover=50
+    const [s] = computeIrpf(txs, [], 2026);
+    expect(s!.taxDue).toBe(0);
+    expect(s!.carryoverLoss).toBeCloseTo(50, 2);
+  });
+
+  it("proventos isentos somam por ticker", () => {
+    const divs = [
+      { ticker: "mxrf11", amount: 120, pay_date: "2026-07-15" },
+      { ticker: "MXRF11", amount: 80, pay_date: "2026-08-15" },
+      { ticker: "HGLG11", amount: 200, pay_date: "2026-09-20" },
+    ];
+    const [s] = computeIrpf([], divs, 2026);
+    expect(s!.dividends).toBeCloseTo(400, 2);
+    expect(s!.dividendsByTicker["MXRF11"]).toBeCloseTo(200, 2);
+    expect(s!.dividendsByTicker["HGLG11"]).toBeCloseTo(200, 2);
   });
 });

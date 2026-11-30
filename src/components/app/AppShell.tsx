@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   Bell,
   Coins,
+  FileBarChart2,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -51,6 +52,7 @@ const NAV = [
   { to: "/radar", label: "Radar", icon: Radar, mobile: true },
   { to: "/fatos", label: "Fatos", icon: FileText, mobile: false },
   { to: "/metas", label: "Alertas", icon: Bell, mobile: false },
+  { to: "/irpf", label: "IRPF", icon: FileBarChart2, mobile: false },
   { to: "/assistente", label: "IA", icon: Sparkles, mobile: true },
 ] as const;
 
@@ -115,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <DropdownMenuLabel>Navegar</DropdownMenuLabel>
                   {NAV.filter((n) => !n.mobile).map((n) => (
                     <DropdownMenuItem key={n.to} asChild>
-                      <Link to={n.to}><n.icon /> {n.label === "Fatos" ? "Fatos relevantes" : n.label === "Alertas" ? "Metas e alertas" : n.label}</Link>
+                      <Link to={n.to}><n.icon /> {n.label === "Fatos" ? "Fatos relevantes" : n.label === "Alertas" ? "Metas e alertas" : n.label === "IRPF" ? "Relatório IRPF" : n.label}</Link>
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenuSeparator />
