@@ -28,4 +28,5 @@
 - [x] Comparação com o IFIX no Resumo (12 meses, retorno total)
 - [x] Painel administrativo (usuários, cache de mercado, sincronizações, atualização forçada)
 - [x] Modelo 100% gratuito, sem planos nem assinaturas
+- [x] Proventos a receber (anunciados + previsão do próximo pagamento)
 - [ ] Bloqueado/decisão do usuário: login Microsoft, push

@@ -119,6 +119,41 @@ export const getFiiDetail = createServerFn({ method: "POST" })
     };
   });
 
+export interface RecentDividend extends DividendEvent {
+  ticker: string;
+}
+
+const dividendCache = new Map<string, { at: number; events: DividendEvent[] }>();
+const DIVIDEND_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * Recent dividend history (announced and paid) for the user's funds. Feeds "proventos a receber":
+ * anything announced with a future payment date shows up, and when a fund has not announced yet the
+ * client projects the next payment from this history. Cached per ticker for 30 minutes.
+ */
+export const getRecentDividends = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { tickers: string[] }) => ({
+    tickers: Array.from(new Set((input?.tickers ?? []).map((t) => String(t).toUpperCase()).filter((t) => TICKER_RE.test(t)))).slice(0, 20),
+  }))
+  .handler(async ({ data }): Promise<{ items: RecentDividend[]; error: string | null }> => {
+    if (data.tickers.length === 0) return { items: [], error: null };
+    const now = Date.now();
+    const results = await Promise.allSettled(
+      data.tickers.map(async (t) => {
+        const hit = dividendCache.get(t);
+        if (hit && now - hit.at < DIVIDEND_TTL_MS) return { ticker: t, events: hit.events };
+        const events = parseDividends(await fetchLatin1(`${FUNDAMENTUS}/fii_proventos.php?papel=${t}&tipo=2`)).slice(0, 24);
+        dividendCache.set(t, { at: now, events });
+        return { ticker: t, events };
+      }),
+    );
+    const failed = results.filter((r) => r.status === "rejected").length;
+    if (failed > 0) console.error("dividend fetch failed for", failed, "of", data.tickers.length, "tickers");
+    const items = results.flatMap((r) => (r.status === "fulfilled" ? r.value.events.map((e) => ({ ...e, ticker: r.value.ticker })) : []));
+    return { items, error: failed === data.tickers.length ? "Não foi possível carregar os proventos agora." : null };
+  });
+
 /** Latest material facts across all FIIs (B3 Fundos.NET), optional keyword on the trading name. */
 export const getMarketFacts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

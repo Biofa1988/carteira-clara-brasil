@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, Stat } from "@/components/app/ui";
 import { DividendBars } from "@/components/app/charts";
 import { DividendDialog } from "@/components/app/DividendDialog";
+import { UpcomingDividends } from "@/components/app/UpcomingDividends";
 
 export const Route = createFileRoute("/_authenticated/proventos")({
   head: () => ({
@@ -67,6 +68,8 @@ function Proventos() {
         <Stat label="Projeção 12 meses" value={formatBRL(p.totals.monthlyIncome * 12)} />
         <Stat label="Yield on cost" value={formatPct(p.totals.yieldOnCost)} />
       </section>
+
+      <UpcomingDividends portfolio={p} />
 
       <section className="surface p-5">
         <h2 className="mb-4 text-lg font-semibold">Últimos 12 meses</h2>

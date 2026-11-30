@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   capitalNeededForGoal,
   computePositions,
+  estimatedUpcomingDividends,
   goalProgress,
   isAlertTriggered,
   projectedMonthlyIncome,
+  quantityHeldAt,
+  upcomingDividends,
 } from "./fii";
 
 describe("computePositions", () => {
@@ -38,6 +41,66 @@ describe("projectedMonthlyIncome", () => {
       { ticker: "A", amount: 999, pay_date: "2026-11-10" }, // current month ignored
     ];
     expect(projectedMonthlyIncome(divs, new Date(2026, 10, 16))).toBe(120);
+  });
+});
+
+const receivableTxs = [
+  { ticker: "HGLG11", kind: "buy" as const, quantity: 10, price: 150, fees: 0, trade_date: "2026-01-10" },
+  { ticker: "hglg11", kind: "buy" as const, quantity: 5, price: 152, fees: 0, trade_date: "2026-11-01" },
+];
+
+describe("quantityHeldAt", () => {
+  it("counts units held up to a date and the current position when the date is null", () => {
+    expect(quantityHeldAt(receivableTxs, "HGLG11", "2026-10-31")).toBe(10);
+    expect(quantityHeldAt(receivableTxs, "hglg11", "2026-11-01")).toBe(15);
+    expect(quantityHeldAt(receivableTxs, "HGLG11", null)).toBe(15);
+    expect(quantityHeldAt(receivableTxs, "MXRF11", null)).toBe(0);
+  });
+});
+
+describe("upcomingDividends", () => {
+  it("keeps only future payments and uses the position on the data com", () => {
+    const rows = [
+      { ticker: "HGLG11", comDate: "2026-10-30", payDate: "2026-12-16", value: 1.17 },
+      { ticker: "HGLG11", comDate: "2026-09-30", payDate: "2026-11-16", value: 1.17 }, // already paid
+    ];
+    const upcoming = upcomingDividends(rows, receivableTxs, "2026-11-30");
+    expect(upcoming).toHaveLength(1);
+    expect(upcoming[0]!.quantity).toBe(10);
+    expect(upcoming[0]!.amount).toBeCloseTo(11.7, 2);
+  });
+});
+
+describe("estimatedUpcomingDividends", () => {
+  const history = [
+    { ticker: "HGLG11", comDate: "2026-09-15", payDate: "2026-09-15", value: 1.1 },
+    { ticker: "HGLG11", comDate: "2026-10-15", payDate: "2026-10-15", value: 1.15 },
+    { ticker: "HGLG11", comDate: "2026-10-30", payDate: "2026-11-16", value: 1.17 },
+  ];
+
+  it("projects the next payment from the last value and interval", () => {
+    const [e] = estimatedUpcomingDividends(history, receivableTxs, "2026-11-30");
+    expect(e).toBeDefined();
+    expect(e!.payDate).toBe("2026-12-17");
+    expect(e!.comDate).toBe("2026-11-30");
+    expect(e!.value).toBe(1.17);
+    expect(e!.quantity).toBe(15);
+    expect(e!.amount).toBeCloseTo(17.55, 2);
+  });
+
+  it("does not duplicate a payment already announced", () => {
+    const announced = upcomingDividends(
+      [{ ticker: "HGLG11", comDate: "2026-11-30", payDate: "2026-12-15", value: 1.2 }],
+      receivableTxs,
+      "2026-11-30",
+    );
+    expect(announced).toHaveLength(1);
+    expect(estimatedUpcomingDividends(history, receivableTxs, "2026-11-30", announced)).toHaveLength(0);
+  });
+
+  it("ignores funds the user does not hold", () => {
+    const mxrf = [{ ticker: "MXRF11", comDate: "2026-10-30", payDate: "2026-11-16", value: 0.1 }];
+    expect(estimatedUpcomingDividends(mxrf, receivableTxs, "2026-11-30")).toHaveLength(0);
   });
 });
 

@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { EmptyState, PriceBadge, QuotesStatus, Stat } from "@/components/app/ui";
 import { AllocationDonut, DividendBars } from "@/components/app/charts";
 import { BenchmarkSection } from "@/components/app/BenchmarkSection";
+import { UpcomingDividends } from "@/components/app/UpcomingDividends";
 import { TransactionDialog } from "@/components/app/TransactionDialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -111,6 +112,8 @@ function Dashboard() {
         <Stat label="Yield on cost (12m)" value={formatPct(totals.yieldOnCost)} />
         <Stat label="Fundos na carteira" value={positions.length} />
       </section>
+
+      <UpcomingDividends portfolio={p} compact />
 
       <section className="surface p-5">
         <div className="flex items-center justify-between">

@@ -112,6 +112,147 @@ export function dividendsLast12m(divs: DividendInput[], today: Date): number {
   return round2(monthlyDividends(divs, 12, today).reduce((s, m) => s + m.total, 0));
 }
 
+export interface UpcomingDividendInput {
+  ticker: string;
+  comDate: string | null; // YYYY-MM-DD ("data com"), when the holder is entitled
+  payDate: string | null; // YYYY-MM-DD
+  value: number; // per share
+}
+
+export interface UpcomingDividend extends UpcomingDividendInput {
+  quantity: number;
+  amount: number;
+}
+
+/** Units of a fund held at the end of `date` (inclusive). A null date means the current position. */
+export function quantityHeldAt(txs: TxInput[], ticker: string, date: string | null): number {
+  const t = normalizeTicker(ticker);
+  const rows = txs
+    .filter((x) => normalizeTicker(x.ticker) === t)
+    .sort((a, b) => a.trade_date.localeCompare(b.trade_date));
+  let qty = 0;
+  for (const x of rows) {
+    if (date != null && x.trade_date > date) break;
+    qty += x.kind === "buy" ? Number(x.quantity) : -Number(x.quantity);
+  }
+  return Math.max(0, qty);
+}
+
+/**
+ * Dividends already announced but not yet paid for the user's funds, with the amount they will receive.
+ * The quantity is the position on the "data com" (or the current one when the source omits it), so
+ * buying after the data com does not inflate the amount.
+ */
+export function upcomingDividends(
+  divs: UpcomingDividendInput[],
+  txs: TxInput[],
+  today: string, // YYYY-MM-DD
+  maxPerTicker = 6,
+): UpcomingDividend[] {
+  const perTicker = new Map<string, number>();
+  const out: UpcomingDividend[] = [];
+  for (const d of divs) {
+    if (!d.payDate || d.payDate < today || !(Number(d.value) > 0)) continue;
+    const t = normalizeTicker(d.ticker);
+    const seen = perTicker.get(t) ?? 0;
+    if (seen >= maxPerTicker) continue;
+    const quantity = quantityHeldAt(txs, t, d.comDate);
+    if (quantity <= 0) continue;
+    perTicker.set(t, seen + 1);
+    out.push({ ...d, ticker: t, quantity, amount: round2(quantity * Number(d.value)) });
+  }
+  return out.sort((a, b) => (a.payDate ?? "").localeCompare(b.payDate ?? ""));
+}
+
+export function upcomingTotal(items: UpcomingDividend[]): number {
+  return round2(items.reduce((s, d) => s + d.amount, 0));
+}
+
+export interface EstimatedDividend {
+  ticker: string;
+  comDate: string;
+  payDate: string;
+  value: number;
+  quantity: number;
+  amount: number;
+  lastPayDate: string;
+}
+
+const DAY_MS = 86_400_000;
+
+function isoDate(iso: string): number {
+  const [y = 1970, m = 1, d = 1] = iso.slice(0, 10).split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+function addDaysISO(iso: string, days: number): string {
+  return new Date(isoDate(iso) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((isoDate(to) - isoDate(from)) / DAY_MS);
+}
+
+/**
+ * Projection of the next payment for funds whose next dividend was not announced yet, based on the
+ * fund's own history (last value and average interval between payments). Funds already covered by
+ * an announced dividend are skipped, so the same payment is never counted twice.
+ */
+export function estimatedUpcomingDividends(
+  history: UpcomingDividendInput[],
+  txs: TxInput[],
+  today: string, // YYYY-MM-DD
+  announced: UpcomingDividend[] = [],
+): EstimatedDividend[] {
+  const covered = new Set(announced.map((d) => normalizeTicker(d.ticker)));
+  const byTicker = new Map<string, UpcomingDividendInput[]>();
+  for (const d of history) {
+    if (!d.comDate || !d.payDate || !(Number(d.value) > 0)) continue;
+    const t = normalizeTicker(d.ticker);
+    const rows = byTicker.get(t);
+    if (rows) rows.push({ ...d, ticker: t });
+    else byTicker.set(t, [{ ...d, ticker: t }]);
+  }
+
+  const out: EstimatedDividend[] = [];
+  for (const [t, rows] of byTicker) {
+    if (covered.has(t)) continue;
+    rows.sort((a, b) => (a.payDate ?? "").localeCompare(b.payDate ?? ""));
+    const last = rows[rows.length - 1]!;
+    const lastPayDate = last.payDate!;
+
+    // Average interval of up to the last 4 payments, ignoring atypical gaps.
+    const gaps: number[] = [];
+    for (let i = Math.max(1, rows.length - 4); i < rows.length; i++) {
+      const gap = daysBetween(rows[i - 1]!.payDate!, rows[i]!.payDate!);
+      if (gap >= 20 && gap <= 45) gaps.push(gap);
+    }
+    const interval = gaps.length ? Math.round(gaps.reduce((s, g) => s + g, 0) / gaps.length) : 30;
+
+    // Walk forward until the projected payment is in the future (handles a source that stopped updating).
+    let payDate = lastPayDate;
+    let comDate = last.comDate!;
+    for (let steps = 0; payDate < today && steps < 3; steps++) {
+      payDate = addDaysISO(payDate, interval);
+      comDate = addDaysISO(comDate, interval);
+    }
+    if (payDate < today) continue;
+
+    const quantity = quantityHeldAt(txs, t, comDate);
+    if (quantity <= 0) continue;
+    out.push({
+      ticker: t,
+      comDate,
+      payDate,
+      value: Number(last.value),
+      quantity,
+      amount: round2(quantity * Number(last.value)),
+      lastPayDate,
+    });
+  }
+  return out.sort((a, b) => a.payDate.localeCompare(b.payDate));
+}
+
 /** Fraction (0–1) of the monthly income goal reached. */
 export function goalProgress(monthlyIncome: number, goal: number): number {
   if (goal <= 0) return 0;
