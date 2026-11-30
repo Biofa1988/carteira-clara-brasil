@@ -30,4 +30,5 @@
 - [x] Modelo 100% gratuito, sem planos nem assinaturas
 - [x] Proventos a receber (anunciados + previsão do próximo pagamento)
 - [x] Importação da planilha da B3 (posição ou histórico, .xlsx/.csv, tipo do fundo identificado)
+- [x] Preço teto por DY alvo (Carteira, Radar e página do FII) e retorno total com proventos
 - [ ] Bloqueado/decisão do usuário: login Microsoft, push

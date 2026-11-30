@@ -8,6 +8,7 @@ import { useQuotes } from "@/hooks/use-portfolio";
 import { useMarket } from "@/hooks/use-market";
 import { Button } from "@/components/ui/button";
 import { ScoreBadge } from "@/components/app/market";
+import { PriceCeilingCard } from "@/components/app/price-ceiling";
 import { DividendBars } from "@/components/app/charts";
 import { TransactionDialog } from "@/components/app/TransactionDialog";
 
@@ -101,6 +102,8 @@ function FiiPage() {
           <Button variant="ghost" asChild><Link to="/assistente" search={{ q: `Analise o ${ticker}` }}><Sparkles /> Perguntar à IA</Link></Button>
         </div>
       </section>
+
+      <PriceCeilingCard price={price} dividendPerShare12m={d.dividendPerShare12m} />
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <Metric label="Dividend Yield 12m" value={formatPctValue(d.dy)} tone="gain" />

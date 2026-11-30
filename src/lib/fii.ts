@@ -113,6 +113,45 @@ export function dividendsLast12m(divs: DividendInput[], today: Date): number {
   return round2(monthlyDividends(divs, 12, today).reduce((s, m) => s + m.total, 0));
 }
 
+/** Dividend yield (%) that the last 12 months of dividends represent at a price. */
+export function dividendYieldOnPrice(dividendPerShare12m: number, price: number): number | null {
+  if (!(price > 0) || !(dividendPerShare12m > 0)) return null;
+  return round2((dividendPerShare12m / price) * 100);
+}
+
+/**
+ * Maximum price to pay for a fund to yield at least `targetYieldPct` a year,
+ * using the dividends per share of the last 12 months. E.g. R$ 12/year at 8% → R$ 150.
+ */
+export function priceCeiling(dividendPerShare12m: number | null | undefined, targetYieldPct: number): number | null {
+  if (dividendPerShare12m == null || !(dividendPerShare12m > 0) || !(targetYieldPct > 0)) return null;
+  return round2(dividendPerShare12m / (targetYieldPct / 100));
+}
+
+export type CeilingStatus = "barato" | "justo" | "caro";
+
+/**
+ * Compares a price with the ceiling: at or below it the fund pays the target yield ("barato"),
+ * up to 10% above it is close enough ("justo"), above that it is "caro".
+ */
+export function ceilingStatus(price: number | null | undefined, ceiling: number | null | undefined, tolerance = 0.1): CeilingStatus | null {
+  if (price == null || ceiling == null || !(price > 0) || !(ceiling > 0)) return null;
+  if (price <= ceiling) return "barato";
+  if (price <= ceiling * (1 + tolerance)) return "justo";
+  return "caro";
+}
+
+export interface TotalReturn {
+  gain: number;
+  pct: number;
+}
+
+/** Money result including dividends already received (not just the price change). */
+export function totalReturn(marketValue: number, dividendsReceived: number, invested: number): TotalReturn {
+  const gain = round2(marketValue + dividendsReceived - invested);
+  return { gain, pct: invested > 0 ? gain / invested : 0 };
+}
+
 export interface UpcomingDividendInput {
   ticker: string;
   comDate: string | null; // YYYY-MM-DD ("data com"), when the holder is entitled

@@ -5,8 +5,9 @@ import { Download, FileSpreadsheet, Pencil, Plus, Tags, Trash2, Wallet } from "l
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePortfolio } from "@/hooks/use-portfolio";
-import { buildB3TradesCsv, buildPositionsCsv, type TxKind } from "@/lib/fii";
+import { buildB3TradesCsv, buildPositionsCsv, ceilingStatus, priceCeiling, type TxKind } from "@/lib/fii";
 import { planSegmentFixes, segmentFromMarket } from "@/lib/b3-import";
+import { useTargetYield } from "@/hooks/use-target-yield";
 import { getMarket } from "@/lib/market.functions";
 import { assetsQuery, currentUserId, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
 import { formatBRL, formatDate, formatNumber, formatSignedPct, todayISO } from "@/lib/format";
@@ -22,6 +23,7 @@ import { EmptyState, PageHeader, PriceBadge, QuotesStatus } from "@/components/a
 import { TransactionDialog } from "@/components/app/TransactionDialog";
 import { AssetDialog } from "@/components/app/AssetDialog";
 import { ImportB3Dialog } from "@/components/app/ImportB3Dialog";
+import { CeilingBadge, TargetYieldControl } from "@/components/app/price-ceiling";
 
 function downloadCsv(filename: string, content: string) {
   const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
@@ -57,6 +59,7 @@ export const Route = createFileRoute("/_authenticated/carteira")({
 function Carteira() {
   const p = usePortfolio();
   const qc = useQueryClient();
+  const targetYield = useTargetYield();
   const tickers = Array.from(new Set([...p.positions.map((x) => x.ticker), ...p.assets.map((a) => a.ticker)]));
 
   const del = useMutation({
@@ -217,65 +220,90 @@ function Carteira() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {p.positions.map((x) => (
-                <article key={x.ticker} className="surface min-w-0 p-4 animate-rise">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="flex items-center gap-2 text-lg font-semibold">
-                        {x.ticker} <PriceBadge source={x.priceSource} />
-                      </h3>
-                      <p className="truncate text-xs text-muted-foreground">{x.name ?? x.segment}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="num text-lg font-semibold">{formatBRL(x.marketValue)}</p>
-                      <p className={`num text-xs ${x.gain >= 0 ? "text-gain" : "text-loss"}`}>
-                        {formatBRL(x.gain)} ({formatSignedPct(x.gainPct)})
-                      </p>
-                    </div>
-                  </div>
-                  <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
-                    <div>
-                      <dt className="text-muted-foreground">Cotas</dt>
-                      <dd className="num mt-0.5 text-sm font-medium">{formatNumber(x.quantity)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Preço médio</dt>
-                      <dd className="num mt-0.5 text-sm font-medium">{formatBRL(x.avgPrice)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Cotação</dt>
-                      <dd className="num mt-0.5 text-sm font-medium">
-                        {formatBRL(x.price)}
-                        {x.changePercent != null && (
-                          <span className={`ml-1 text-[10px] ${x.changePercent >= 0 ? "text-gain" : "text-loss"}`}>
-                            {x.changePercent >= 0 ? "▲" : "▼"}{Math.abs(x.changePercent).toFixed(2)}%
-                          </span>
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
-                    <span className="text-xs text-muted-foreground">
-                      Proventos 12m: <span className="num font-medium text-gain">{formatBRL(x.dividends12m)}</span>
-                    </span>
-                    <div className="flex gap-1">
-                      <AssetDialog
-                        ticker={x.ticker}
-                        segment={x.segment}
-                        manualPrice={x.manualPrice}
-                        trigger={<Button variant="ghost" size="icon" aria-label={`Editar ${x.ticker}`}><Pencil /></Button>}
-                      />
-                      <TransactionDialog
-                        existingTickers={tickers}
-                        defaultTicker={x.ticker}
-                        trigger={<Button variant="soft" size="sm"><Plus /> Operação</Button>}
-                      />
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">Preço teto calculado com os proventos dos últimos 12 meses por cota.</p>
+                <TargetYieldControl />
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {p.positions.map((x) => {
+                  const dividendPerShare = x.quantity > 0 ? x.dividends12m / x.quantity : 0;
+                  const ceiling = priceCeiling(dividendPerShare, targetYield);
+                  const status = ceilingStatus(x.price, ceiling);
+                  return (
+                    <article key={x.ticker} className="surface min-w-0 p-4 animate-rise">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="flex items-center gap-2 text-lg font-semibold">
+                            {x.ticker} <PriceBadge source={x.priceSource} />
+                          </h3>
+                          <p className="truncate text-xs text-muted-foreground">{x.name ?? x.segment}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="num text-lg font-semibold">{formatBRL(x.marketValue)}</p>
+                          <p className={`num text-xs ${x.gain >= 0 ? "text-gain" : "text-loss"}`}>
+                            {formatBRL(x.gain)} ({formatSignedPct(x.gainPct)})
+                          </p>
+                        </div>
+                      </div>
+                      <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <dt className="text-muted-foreground">Cotas</dt>
+                          <dd className="num mt-0.5 text-sm font-medium">{formatNumber(x.quantity)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">Preço médio</dt>
+                          <dd className="num mt-0.5 text-sm font-medium">{formatBRL(x.avgPrice)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">Cotação</dt>
+                          <dd className="num mt-0.5 text-sm font-medium">
+                            {formatBRL(x.price)}
+                            {x.changePercent != null && (
+                              <span className={`ml-1 text-[10px] ${x.changePercent >= 0 ? "text-gain" : "text-loss"}`}>
+                                {x.changePercent >= 0 ? "▲" : "▼"}{Math.abs(x.changePercent).toFixed(2)}%
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">Preço teto ({targetYield}%)</dt>
+                          <dd className="num mt-0.5 flex flex-wrap items-center gap-1.5 text-sm font-medium">
+                            {ceiling != null ? formatBRL(ceiling) : "—"} <CeilingBadge status={status} />
+                          </dd>
+                        </div>
+                      </dl>
+                      <div className="mt-4 flex items-end justify-between gap-3 border-t border-border pt-3">
+                        <div className="text-xs text-muted-foreground">
+                          <p>
+                            Proventos 12m: <span className="num font-medium text-gain">{formatBRL(x.dividends12m)}</span>
+                          </p>
+                          <p className="mt-0.5" title="Valorização da cota + proventos recebidos">
+                            Retorno total:{" "}
+                            <span className={`num font-medium ${x.totalGain >= 0 ? "text-gain" : "text-loss"}`}>
+                              {formatBRL(x.totalGain)} ({formatSignedPct(x.totalGainPct)})
+                            </span>
+                          </p>
+                        </div>
+                        <div className="flex gap-1">
+                          <AssetDialog
+                            ticker={x.ticker}
+                            segment={x.segment}
+                            manualPrice={x.manualPrice}
+                            trigger={<Button variant="ghost" size="icon" aria-label={`Editar ${x.ticker}`}><Pencil /></Button>}
+                          />
+                          <TransactionDialog
+                            existingTickers={tickers}
+                            defaultTicker={x.ticker}
+                            trigger={<Button variant="soft" size="sm"><Plus /> Operação</Button>}
+                          />
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
           )}
         </TabsContent>
 

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   capitalNeededForGoal,
+  ceilingStatus,
   computePositions,
+  dividendYieldOnPrice,
   estimatedUpcomingDividends,
   goalProgress,
   isAlertTriggered,
+  priceCeiling,
   projectedMonthlyIncome,
   quantityHeldAt,
+  totalReturn,
   upcomingDividends,
 } from "./fii";
 
@@ -121,6 +125,37 @@ describe("isAlertTriggered", () => {
     expect(isAlertTriggered("below", 10, 10.01)).toBe(false);
     expect(isAlertTriggered("above", 10, 10)).toBe(true);
     expect(isAlertTriggered("above", 10, null)).toBe(false);
+  });
+});
+
+describe("preço teto por DY alvo", () => {
+  it("divides the 12m dividends per share by the target yield", () => {
+    expect(priceCeiling(12, 8)).toBe(150);
+    expect(priceCeiling(0.96, 8)).toBe(12);
+    expect(priceCeiling(12, 0)).toBeNull();
+    expect(priceCeiling(0, 8)).toBeNull();
+    expect(priceCeiling(null, 8)).toBeNull();
+  });
+
+  it("classifies the price against the ceiling", () => {
+    expect(ceilingStatus(9, 10)).toBe("barato");
+    expect(ceilingStatus(10, 10)).toBe("barato");
+    expect(ceilingStatus(10.5, 10)).toBe("justo");
+    expect(ceilingStatus(12, 10)).toBe("caro");
+    expect(ceilingStatus(null, 10)).toBeNull();
+    expect(ceilingStatus(10, null)).toBeNull();
+  });
+
+  it("turns dividends per share and price into a yield", () => {
+    expect(dividendYieldOnPrice(12, 150)).toBe(8);
+    expect(dividendYieldOnPrice(12, 0)).toBeNull();
+  });
+});
+
+describe("totalReturn", () => {
+  it("adds the dividends already received to the market value", () => {
+    expect(totalReturn(1050, 240, 1000)).toEqual({ gain: 290, pct: 0.29 });
+    expect(totalReturn(1000, 0, 0)).toEqual({ gain: 1000, pct: 0 });
   });
 });
 

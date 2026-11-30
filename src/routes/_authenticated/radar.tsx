@@ -2,11 +2,13 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Radar as RadarIcon } from "lucide-react";
 import { useMarket } from "@/hooks/use-market";
-import { scoreFactors, SCORE_WEIGHTS, type ScoreLabel } from "@/lib/fii";
-import { formatCompactBRL, formatDecimal, formatPctValue } from "@/lib/format";
+import { useTargetYield } from "@/hooks/use-target-yield";
+import { ceilingStatus, priceCeiling, scoreFactors, SCORE_WEIGHTS, type ScoreLabel } from "@/lib/fii";
+import { formatBRL, formatCompactBRL, formatDecimal, formatPctValue } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app/ui";
 import { MarketSourceNote, ScoreBadge, SkeletonRows, TickerLink } from "@/components/app/market";
+import { CeilingBadge, TargetYieldControl } from "@/components/app/price-ceiling";
 
 export const Route = createFileRoute("/_authenticated/radar")({
   head: () => ({
@@ -31,6 +33,7 @@ const FACTORS = [
 
 function Radar() {
   const m = useMarket();
+  const targetYield = useTargetYield();
   const [label, setLabel] = useState<ScoreLabel | "Todos">("Todos");
   const [segment, setSegment] = useState("Todos");
   const [limit, setLimit] = useState(30);
@@ -42,7 +45,11 @@ function Radar() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Radar de oportunidades" subtitle="Score próprio TrackFii de 0 a 100" />
+      <PageHeader
+        title="Radar de oportunidades"
+        subtitle="Score próprio TrackFii de 0 a 100"
+        action={<TargetYieldControl />}
+      />
 
       <section className="surface-highlight p-5">
         <h2 className="flex items-center gap-2 font-semibold"><RadarIcon className="size-5 text-primary" /> Como o score é calculado</h2>
@@ -89,6 +96,9 @@ function Radar() {
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {list.slice(0, limit).map((r, i) => {
             const f = scoreFactors(r);
+            const dividendPerShare = r.price != null && r.dy != null ? (r.price * r.dy) / 100 : null;
+            const ceiling = priceCeiling(dividendPerShare, targetYield);
+            const status = ceilingStatus(r.price, ceiling);
             return (
               <li key={r.ticker} className="surface min-w-0 p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -97,6 +107,10 @@ function Radar() {
                     <p className="truncate text-xs text-muted-foreground">{r.segment ?? "—"}</p>
                     <p className="num mt-2 text-xs text-muted-foreground">
                       DY <span className="font-semibold text-gain">{formatPctValue(r.dy, 1)}</span> · P/VP {formatDecimal(r.pvp)} · {formatCompactBRL(r.liquidity)}/dia
+                    </p>
+                    <p className="num mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      Preço teto <span className="font-semibold text-foreground">{ceiling != null ? formatBRL(ceiling) : "—"}</span>
+                      <CeilingBadge status={status} />
                     </p>
                   </div>
                   <ScoreBadge score={r.score} label={r.label} size="lg" />

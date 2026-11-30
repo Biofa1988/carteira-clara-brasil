@@ -83,6 +83,13 @@ function Dashboard() {
           </span>
           <span className="text-muted-foreground">Investido {formatBRL(totals.invested)}</span>
         </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Com proventos recebidos:{" "}
+          <span className={`num font-semibold ${totals.totalGain >= 0 ? "text-gain" : "text-loss"}`}>
+            {formatBRL(totals.totalGain)} ({formatSignedPct(totals.totalGainPct)})
+          </span>{" "}
+          · {formatBRL(totals.dividendsReceived)} em proventos
+        </p>
       </section>
 
       <QuotesStatus
@@ -154,7 +161,9 @@ function Dashboard() {
               </div>
               <div className="text-right">
                 <p className="num font-semibold">{formatBRL(x.marketValue)}</p>
-                <p className={`num text-xs ${x.gain >= 0 ? "text-gain" : "text-loss"}`}>{formatSignedPct(x.gainPct)}</p>
+                <p className={`num text-xs ${x.totalGain >= 0 ? "text-gain" : "text-loss"}`} title="Inclui proventos recebidos">
+                  {formatSignedPct(x.totalGainPct)}
+                </p>
               </div>
             </li>
           ))}

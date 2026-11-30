@@ -8,8 +8,11 @@ import {
   computePositions,
   dividendsLast12m,
   isB3Open,
+  normalizeTicker,
   projectedMonthlyIncome,
   quoteRefreshMs,
+  round2,
+  totalReturn,
   type TxKind,
 } from "@/lib/fii";
 
@@ -29,6 +32,9 @@ export interface EnrichedPosition {
   gain: number;
   gainPct: number;
   dividends12m: number;
+  dividendsTotal: number;
+  totalGain: number;
+  totalGainPct: number;
   manualPrice: number | null;
 }
 
@@ -103,6 +109,9 @@ export function usePortfolio() {
       const price = q ? q.price : manual != null ? manual : p.avgPrice;
       const marketValue = price * p.quantity;
       const gain = marketValue - p.invested;
+      const tickerDivs = divInputs.filter((d) => normalizeTicker(d.ticker) === p.ticker);
+      const dividendsTotal = round2(tickerDivs.reduce((s, d) => s + d.amount, 0));
+      const total = totalReturn(marketValue, dividendsTotal, p.invested);
       return {
         ticker: p.ticker,
         segment: asset?.segment ?? "Outros",
@@ -116,10 +125,10 @@ export function usePortfolio() {
         marketValue,
         gain,
         gainPct: p.invested > 0 ? gain / p.invested : 0,
-        dividends12m: dividendsLast12m(
-          divInputs.filter((d) => d.ticker === p.ticker),
-          today,
-        ),
+        dividends12m: dividendsLast12m(tickerDivs, today),
+        dividendsTotal,
+        totalGain: total.gain,
+        totalGainPct: total.pct,
         manualPrice: manual,
       };
     })
@@ -129,6 +138,8 @@ export function usePortfolio() {
   const invested = positions.reduce((s, p) => s + p.invested, 0);
   const income12m = dividendsLast12m(divInputs, today);
   const monthlyIncome = projectedMonthlyIncome(divInputs, today);
+  const dividendsReceived = round2(positions.reduce((s, p) => s + p.dividendsTotal, 0));
+  const total = totalReturn(patrimony, dividendsReceived, invested);
 
   return {
     positions,
@@ -154,6 +165,9 @@ export function usePortfolio() {
       income12m,
       monthlyIncome,
       yieldOnCost: invested > 0 ? income12m / invested : 0,
+      dividendsReceived,
+      totalGain: total.gain,
+      totalGainPct: total.pct,
     },
   };
 }

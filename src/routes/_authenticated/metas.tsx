@@ -17,6 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/app/ui";
+import { TargetYieldControl } from "@/components/app/price-ceiling";
 
 export const Route = createFileRoute("/_authenticated/metas")({
   head: () => ({
@@ -141,6 +142,19 @@ function Metas() {
           </div>
           <Button type="submit" variant="hero" disabled={saveGoal.isPending}>Salvar</Button>
         </form>
+      </section>
+
+      <section className="surface p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Dividend yield alvo</h2>
+            <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+              Define o preço teto de cada fundo na Carteira, no Radar e na página do FII: o máximo a pagar para receber
+              esse rendimento ao ano com os proventos dos últimos 12 meses. Fica salvo neste navegador.
+            </p>
+          </div>
+          <TargetYieldControl />
+        </div>
       </section>
 
       <section className="surface p-5">
