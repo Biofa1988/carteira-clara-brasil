@@ -1,7 +1,7 @@
 // Pure parsers for B3 "Área do Investidor" Excel/CSV exports (positions and trade history).
 // No I/O — covered by b3-import.test.ts. UI only reads the file and sends the result to Supabase.
 
-import { round2, type TxKind } from "./fii";
+import { round2, SEGMENTS, type TxKind } from "./fii";
 
 export type B3Cell = string | number | boolean | Date | null | undefined;
 
@@ -17,12 +17,16 @@ export interface B3Trade {
   price: number;
   fees: number;
   trade_date: string; // YYYY-MM-DD
+  /** Product description from the B3 file ("HGLG11 - CSHG LOGISTICA FII"). */
+  name?: string | undefined;
 }
 
 export interface B3Position {
   ticker: string;
   quantity: number;
   price: number;
+  /** Product description from the B3 file, used to infer the fund segment. */
+  name?: string | undefined;
 }
 
 export type B3Format = "trades" | "position" | "unknown";
@@ -97,6 +101,80 @@ export function isFiiCode(ticker: string): boolean {
   return /^[A-Z]{4}11$/.test(ticker);
 }
 
+// ---------- Segment (asset type) detection ----------
+
+const SEGMENT_BY_KEY = new Map(SEGMENTS.map((s) => [norm(s), s as string]));
+
+/** Fundamentus/B3 segment spellings mapped to the labels used in the app. */
+const SEGMENT_ALIASES: Record<string, string> = {
+  papel: "Papel (recebíveis)",
+  recebiveis: "Papel (recebíveis)",
+  "papel recebiveis": "Papel (recebíveis)",
+  "lajes corporativas": "Lajes corporativas",
+  lajes: "Lajes corporativas",
+  fof: "Fundo de fundos",
+  "fundo de fundo": "Fundo de fundos",
+  "fundo de fundos": "Fundo de fundos",
+  hotel: "Hotéis",
+  hoteis: "Hotéis",
+  fiagro: "Agro",
+  "renda urbana": "Renda urbana",
+};
+
+/** Maps a market segment (Fundamentus/B3) to one of the app's `SEGMENTS`; null when unknown. */
+export function segmentFromMarket(raw: string | null | undefined): string | null {
+  const key = norm(raw);
+  if (!key) return null;
+  return SEGMENT_BY_KEY.get(key) ?? SEGMENT_ALIASES[key] ?? null;
+}
+
+/**
+ * Infers the fund type from the B3 product description, e.g.
+ * "XP MALLS FDO INV IMOB FII" → Shoppings, "SUNO AGRO - FIAGRO" → Agro.
+ * Ambiguous names (real estate hedge funds, "renda imobiliária") return null so the
+ * market segment wins instead of guessing.
+ */
+export function segmentFromProductName(raw: string | null | undefined): string | null {
+  const n = norm(raw);
+  if (!n) return null;
+  if (n.includes("logistic") || /\blog\b/.test(n)) return "Logística";
+  if (n.includes("mall") || n.includes("shopping")) return "Shoppings";
+  if (n.includes("laje") || n.includes("corporativ")) return "Lajes corporativas";
+  if (n.includes("papel") || n.includes("recebiv") || n.includes("credito") || n.includes("iridium"))
+    return "Papel (recebíveis)";
+  if (n.includes("fof") || n.includes("fundo de fundo") || n.includes("hedge top")) return "Fundo de fundos";
+  if (n.includes("hotel")) return "Hotéis";
+  if (n.includes("agro") || n.includes("terrax") || n.includes("rural")) return "Agro";
+  if (n.includes("hibrido") || n.includes("misto")) return "Híbrido";
+  if (n.includes("urbana") || n.includes("urban")) return "Renda urbana";
+  return null;
+}
+
+export interface SegmentSource {
+  ticker: string;
+  segment: string | null;
+}
+
+/**
+ * Segment for every ticker in a parsed file: the market segment wins, then the B3
+ * product name, then "Outros". Used to create the `assets` rows on import.
+ */
+export function resolveImportSegments(result: B3ParseResult, market: SegmentSource[]): Record<string, string> {
+  const fromMarket = new Map<string, string>();
+  for (const m of market) {
+    const seg = segmentFromMarket(m.segment);
+    if (seg) fromMarket.set(m.ticker.toUpperCase(), seg);
+  }
+  const out: Record<string, string> = {};
+  const add = (ticker: string, product?: string | undefined) => {
+    if (out[ticker]) return;
+    out[ticker] = fromMarket.get(ticker) ?? segmentFromProductName(product) ?? "Outros";
+  };
+  for (const p of result.positions) add(p.ticker, p.name);
+  for (const t of result.trades) add(t.ticker, t.name);
+  return out;
+}
+
 function tickerOf(v: B3Cell): string | null {
   const m = String(v ?? "")
     .toUpperCase()
@@ -132,6 +210,7 @@ interface Columns {
   date: number;
   fees: number;
   type: number;
+  name: number;
 }
 
 function findColumn(headers: string[], test: (h: string) => boolean): number {
@@ -156,8 +235,9 @@ function findHeader(rows: B3Cell[][]): { index: number; cols: Columns; format: B
     const date = findColumn(headers, (h) => h.includes("data do negocio") || h.includes("data da operacao") || h === "data" || h.includes("data do pregao"));
     const fees = findColumn(headers, (h) => h === "taxas" || h === "taxa" || h === "custos" || h === "corretagem" || h.includes("emolumentos"));
     const type = findColumn(headers, (h) => h === "tipo");
+    const name = findColumn(headers, (h) => h === "produto" || h === "nome" || h === "descricao");
     const format: B3Format = kind >= 0 && date >= 0 ? "trades" : "position";
-    return { index: i, cols: { ticker, quantity, price, kind, date, fees, type }, format };
+    return { index: i, cols: { ticker, quantity, price, kind, date, fees, type, name }, format };
   }
   return null;
 }
@@ -215,6 +295,7 @@ export function parseB3Sheets(
 
       const quantity = parseB3Number(row[cols.quantity]);
       const price = parseB3Number(row[cols.price]);
+      const product = cols.name >= 0 ? String(row[cols.name] ?? "").trim() : "";
 
       if (header.format === "trades") {
         const kind = kindOf(row[cols.kind]);
@@ -232,6 +313,7 @@ export function parseB3Sheets(
           price: round4(Math.abs(price)),
           fees: round2(Math.abs(parseB3Number(row[cols.fees]) ?? 0)),
           trade_date: tradeDate,
+          ...(product ? { name: product } : {}),
         });
       } else {
         if (quantity == null || quantity <= 0) continue;
@@ -239,7 +321,12 @@ export function parseB3Sheets(
           if (parsed.issues.length < maxIssues) parsed.issues.push(`${ticker}: sem preço de fechamento na planilha.`);
           continue;
         }
-        parsed.positions.push({ ticker, quantity: round4(quantity), price: round4(price) });
+        parsed.positions.push({
+          ticker,
+          quantity: round4(quantity),
+          price: round4(price),
+          ...(product ? { name: product } : {}),
+        });
       }
     }
 

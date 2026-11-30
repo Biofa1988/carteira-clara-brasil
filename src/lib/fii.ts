@@ -33,6 +33,7 @@ export const SEGMENTS = [
   "Híbrido",
   "Fundo de fundos",
   "Renda urbana",
+  "Hotéis",
   "Agro",
   "Outros",
 ] as const;

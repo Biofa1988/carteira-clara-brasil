@@ -10,6 +10,7 @@ import {
   buildPositionSync,
   parseB3Sheets,
   parseCsvRows,
+  resolveImportSegments,
   splitNewTrades,
   type B3Cell,
   type B3ParseResult,
@@ -55,7 +56,7 @@ export function ImportB3Dialog({
   transactions,
 }: {
   trigger: ReactNode;
-  positions: { ticker: string; quantity: number }[];
+  positions: { ticker: string; quantity: number; segment?: string }[];
   transactions: B3Trade[];
 }) {
   const qc = useQueryClient();
@@ -63,6 +64,7 @@ export function ImportB3Dialog({
   const [open, setOpen] = useState(false);
   const [fileName, setFileName] = useState("");
   const [parsed, setParsed] = useState<B3ParseResult | null>(null);
+  const [segments, setSegments] = useState<Record<string, string>>({});
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,7 +84,7 @@ export function ImportB3Dialog({
         const { error: assetError } = await supabase
           .from("assets")
           .upsert(
-            newTickers.map((ticker) => ({ user_id: userId, ticker, segment: "Outros" })),
+            newTickers.map((ticker) => ({ user_id: userId, ticker, segment: segments[ticker] ?? "Outros" })),
             { onConflict: "user_id,ticker", ignoreDuplicates: true },
           );
         if (assetError) throw assetError;
@@ -120,6 +122,7 @@ export function ImportB3Dialog({
   function reset() {
     setFileName("");
     setParsed(null);
+    setSegments({});
     setError(null);
     setReading(false);
   }
@@ -140,24 +143,28 @@ export function ImportB3Dialog({
       const sheets = await readSheets(file);
       if (sheets.length === 0) throw new Error("Planilha vazia ou em um formato que não consegui abrir.");
       let result = parseB3Sheets(sheets, { fileName: file.name, today: todayISO() });
+      let marketRows: { ticker: string; segment: string | null }[] = [];
 
-      // The trade history may include stocks and units: keep only codes that exist in the FII list.
-      if (result.format === "trades") {
-        try {
-          const market = await fetchMarket();
-          const known = new Set(market.rows.map((r) => r.ticker));
-          if (known.size > 0) result = parseB3Sheets(sheets, { fileName: file.name, today: todayISO(), knownFiiTickers: known });
-        } catch (marketError) {
-          console.error("market list unavailable for import", marketError);
+      try {
+        const market = await fetchMarket();
+        marketRows = market.rows.map((r) => ({ ticker: r.ticker, segment: r.segment }));
+        // The trade history may include stocks and units: keep only codes that exist in the FII list.
+        if (result.format === "trades" && marketRows.length > 0) {
+          const known = new Set(marketRows.map((r) => r.ticker));
+          result = parseB3Sheets(sheets, { fileName: file.name, today: todayISO(), knownFiiTickers: known });
         }
+      } catch (marketError) {
+        console.error("market list unavailable for import", marketError);
       }
 
       if (result.format === "unknown") throw new Error(result.issues[0] ?? "Layout não reconhecido.");
       if (result.format === "trades" && result.trades.length === 0) throw new Error("Nenhuma negociação de FII encontrada na planilha.");
       if (result.format === "position" && result.positions.length === 0) throw new Error("Nenhuma posição de FII encontrada na planilha.");
       setParsed(result);
+      setSegments(resolveImportSegments(result, marketRows));
     } catch (err) {
       setParsed(null);
+      setSegments({});
       setError(err instanceof Error ? err.message : "Não consegui ler o arquivo.");
     } finally {
       setReading(false);
@@ -166,6 +173,8 @@ export function ImportB3Dialog({
 
   const preview = inserts.slice(0, 8);
   const kindLabel = parsed?.format === "position" ? "posição" : "operação";
+  const segmentOf = (ticker: string) =>
+    positions.find((p) => p.ticker === ticker)?.segment ?? segments[ticker] ?? "Outros";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -230,6 +239,10 @@ export function ImportB3Dialog({
                     resultado ficam corretos.
                   </p>
                 )}
+                <p className="mt-2 text-xs text-muted-foreground">
+                  O tipo de cada fundo (Logística, Shoppings, Papel, Fundo de fundos, Agro…) é identificado pela descrição do arquivo e
+                  pelos dados de mercado. Fundos que já estão na carteira mantêm o tipo que você escolheu.
+                </p>
               </div>
 
               {sync && sync.shrinks.length > 0 && (
@@ -258,6 +271,7 @@ export function ImportB3Dialog({
                     <thead className="bg-muted/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2">Fundo</th>
+                        <th className="px-3 py-2">Tipo</th>
                         <th className="px-3 py-2">{parsed.format === "position" ? "Preço de fechamento" : "Data"}</th>
                         <th className="px-3 py-2 text-right">Cotas</th>
                         <th className="px-3 py-2 text-right">Valor</th>
@@ -273,6 +287,11 @@ export function ImportB3Dialog({
                                 {t.kind === "buy" ? "compra" : "venda"}
                               </span>
                             )}
+                          </td>
+                          <td className="px-3 py-2">
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              {segmentOf(t.ticker)}
+                            </span>
                           </td>
                           <td className="num px-3 py-2 text-muted-foreground">
                             {parsed.format === "position" ? formatBRL(t.price) : formatDate(t.trade_date)}

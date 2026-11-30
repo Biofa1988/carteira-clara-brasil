@@ -6,6 +6,9 @@ import {
   parseB3Number,
   parseB3Sheets,
   parseCsvRows,
+  resolveImportSegments,
+  segmentFromMarket,
+  segmentFromProductName,
   splitNewTrades,
   type B3Trade,
 } from "./b3-import";
@@ -63,9 +66,14 @@ describe("parseB3Sheets — posição", () => {
     expect(r.format).toBe("position");
     expect(r.referenceDate).toBe("2026-11-30");
     expect(r.positions).toEqual([
-      { ticker: "BTHF11", quantity: 700, price: 8.24 },
-      { ticker: "HGLG11", quantity: 35, price: 146.82 },
-      { ticker: "SNAG11", quantity: 95, price: 9.55 },
+      {
+        ticker: "BTHF11",
+        quantity: 700,
+        price: 8.24,
+        name: "BTHF11 - BTG PACTUAL REAL ESTATE HEDGE FUND FII - RESP LTDA",
+      },
+      { ticker: "HGLG11", quantity: 35, price: 146.82, name: "HGLG11 - PÁTRIA LOG" },
+      { ticker: "SNAG11", quantity: 95, price: 9.55, name: "SNAG11 - SNAG FII" },
     ]);
     expect(r.ignoredAssets).toEqual([]);
   });
@@ -188,5 +196,67 @@ describe("helpers", () => {
       ["a", "b", "c"],
       ["1;2", "3", 'x"y'],
     ]);
+  });
+});
+
+describe("segment detection", () => {
+  it("maps the market segment spellings to the app labels", () => {
+    expect(segmentFromMarket("Shoppings")).toBe("Shoppings");
+    expect(segmentFromMarket("Logística")).toBe("Logística");
+    expect(segmentFromMarket("Lajes Corporativas")).toBe("Lajes corporativas");
+    expect(segmentFromMarket("Papel")).toBe("Papel (recebíveis)");
+    expect(segmentFromMarket("Fundo de Fundos")).toBe("Fundo de fundos");
+    expect(segmentFromMarket("Hotel")).toBe("Hotéis");
+    expect(segmentFromMarket("FIAGRO")).toBe("Agro");
+    expect(segmentFromMarket("Híbrido")).toBe("Híbrido");
+    expect(segmentFromMarket(null)).toBeNull();
+  });
+
+  it("infers the type from the B3 product description", () => {
+    expect(segmentFromProductName("XP LOG FDO INV IMOB - FII")).toBe("Logística");
+    expect(segmentFromProductName("VINCI LOGÍSTICA FII RESP LIM")).toBe("Logística");
+    expect(segmentFromProductName("XP MALLS FDO INV IMOB FII RESP LIM")).toBe("Shoppings");
+    expect(segmentFromProductName("HEDGE TOP FOFII 3 FII RESP LIM")).toBe("Fundo de fundos");
+    expect(segmentFromProductName("FDO INV IMOB - FII HOTEL MAXINVEST RESP LIM")).toBe("Hotéis");
+    expect(segmentFromProductName("FII REC RECEBIVEIS IMOBILIARIOS RESP LIM")).toBe("Papel (recebíveis)");
+    expect(segmentFromProductName("SUNO AGRO - FIAGRO RESP LIM")).toBe("Agro");
+    expect(segmentFromProductName("FUNDO DE INVEST IMOB RIZA TERRAX RESP LIM")).toBe("Agro");
+  });
+
+  it("leaves ambiguous descriptions to the market segment", () => {
+    expect(segmentFromProductName("BTG PACTUAL REAL ESTATE HEDGE FUND FII - RESP LTDA")).toBeNull();
+    expect(segmentFromProductName("KINEA RENDA IMOBILIÁRIA FDO INV IMOB RESP LIM")).toBeNull();
+    expect(segmentFromProductName(null)).toBeNull();
+  });
+
+  it("resolves imported segments: market first, then product name, then Outros", () => {
+    const segments = resolveImportSegments(
+      {
+        format: "position",
+        trades: [],
+        positions: [
+          { ticker: "BTHF11", quantity: 700, price: 8.24, name: "BTG PACTUAL REAL ESTATE HEDGE FUND FII" },
+          { ticker: "XPML11", quantity: 10, price: 90.25, name: "XP MALLS FDO INV IMOB FII" },
+          { ticker: "SNAG11", quantity: 95, price: 9.55, name: "SUNO AGRO - FIAGRO RESP LIM" },
+          { ticker: "IRIM11", quantity: 7, price: 59.4, name: "IRIDIUM FUNDO DE INVESTIMENTO IMOBILIARIO" },
+          { ticker: "KNRI11", quantity: 6, price: 151.72, name: "KINEA RENDA IMOBILIARIA" },
+        ],
+        referenceDate: "2026-11-30",
+        ignoredAssets: [],
+        issues: [],
+        sheet: "Fundo de Investimento",
+      },
+      [
+        { ticker: "BTHF11", segment: "Híbrido" },
+        { ticker: "KNRI11", segment: "Lajes Corporativas" },
+      ],
+    );
+    expect(segments).toEqual({
+      BTHF11: "Híbrido",
+      XPML11: "Shoppings",
+      SNAG11: "Agro",
+      IRIM11: "Papel (recebíveis)",
+      KNRI11: "Lajes corporativas",
+    });
   });
 });
