@@ -61,7 +61,12 @@ describe("isAlertTriggered", () => {
   });
 });
 
-import { isB3Open, quoteRefreshMs } from "./fii";
+import {
+  buildB3TradesCsv,
+  buildPositionsCsv,
+  isB3Open,
+  quoteRefreshMs,
+} from "./fii";
 
 describe("B3 market hours (Brasília time)", () => {
   it("is open on a weekday at 16:41 BRT and refreshes every minute", () => {
@@ -74,5 +79,56 @@ describe("B3 market hours (Brasília time)", () => {
     expect(isB3Open(new Date("2026-11-17T21:00:00Z"))).toBe(false); // 18:00 BRT
     expect(isB3Open(new Date("2026-11-21T15:00:00Z"))).toBe(false); // Saturday
     expect(quoteRefreshMs(new Date("2026-11-21T15:00:00Z"))).toBe(900_000);
+  });
+});
+
+describe("B3 CSV export", () => {
+  it("exports held positions with quantity and average price in pt-BR CSV format", () => {
+    const csv = buildPositionsCsv([
+      {
+        ticker: "mxrf11",
+        segment: "Papel (recebíveis)",
+        quantity: 200,
+        avgPrice: 11.05,
+        invested: 2210,
+        price: 10.5,
+        marketValue: 2100,
+        gain: -110,
+        dividends12m: 240.5,
+      },
+      {
+        ticker: "HGLG11",
+        segment: "Logística",
+        quantity: 0,
+        avgPrice: 0,
+        invested: 0,
+      },
+    ]);
+
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    const lines = csv.slice(1).split("\r\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe(
+      "Código de Negociação;Segmento;Quantidade;Preço Médio;Valor Investido;Cotação Atual;Valor Atualizado;Resultado;Proventos 12m",
+    );
+    expect(lines[1]).toBe(
+      "MXRF11;Papel (recebíveis);200;11,05;2210,00;10,50;2100,00;-110,00;240,50",
+    );
+  });
+
+  it("exports transactions in B3 negotiation CSV layout ordered newest first", () => {
+    const csv = buildB3TradesCsv([
+      { ticker: "mxrf11", kind: "buy", quantity: 100, price: 10, fees: 0, trade_date: "2026-01-02" },
+      { ticker: "HGLG11", kind: "sell", quantity: 4, price: 160.5, fees: 1.25, trade_date: "2026-03-15" },
+    ]);
+
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    const lines = csv.slice(1).split("\r\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe(
+      "Data do Negócio;Tipo de Movimentação;Mercado;Código de Negociação;Quantidade;Preço;Taxas;Valor",
+    );
+    expect(lines[1]).toBe("15/03/2026;Venda;Mercado à Vista;HGLG11;4;160,50;1,25;642,00");
+    expect(lines[2]).toBe("02/01/2026;Compra;Mercado à Vista;MXRF11;100;10,00;0,00;1000,00");
   });
 });

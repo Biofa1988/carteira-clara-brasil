@@ -247,3 +247,105 @@ export function isEventAlertTriggered(event: TickerEvent | null | undefined, cre
   const createdDay = new Date(new Date(createdAtIso).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   return event.date.slice(0, 10) >= createdDay;
 }
+
+// ---------- B3 CSV export ----------
+
+const CSV_BOM = "\uFEFF";
+
+function csvEscapeText(raw: string): string {
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+function csvDecimal(value: number, fixedDecimals?: number): string {
+  if (!Number.isFinite(value)) return fixedDecimals != null ? (0).toFixed(fixedDecimals).replace(".", ",") : "0";
+  const formatted = fixedDecimals != null ? value.toFixed(fixedDecimals) : String(value);
+  return formatted.replace(".", ",");
+}
+
+function formatB3Date(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  const y = match?.[1];
+  const m = match?.[2];
+  const d = match?.[3];
+  if (!y || !m || !d) return csvEscapeText(iso);
+  return `${d}/${m}/${y}`;
+}
+
+export interface PositionCsvInput {
+  ticker: string;
+  quantity: number;
+  avgPrice: number;
+  invested: number;
+  segment?: string | undefined;
+  price?: number | undefined;
+  marketValue?: number | undefined;
+  gain?: number | undefined;
+  dividends12m?: number | undefined;
+}
+
+/** Exports held FII positions (quantity > 0) with average price as a semicolon-delimited UTF-8 CSV (pt-BR / Excel friendly). */
+export function buildPositionsCsv(positions: PositionCsvInput[]): string {
+  const header = [
+    "Código de Negociação",
+    "Segmento",
+    "Quantidade",
+    "Preço Médio",
+    "Valor Investido",
+    "Cotação Atual",
+    "Valor Atualizado",
+    "Resultado",
+    "Proventos 12m",
+  ].join(";");
+
+  const rows = positions
+    .filter((p) => Number(p.quantity) > 0)
+    .map((p) =>
+      [
+        csvEscapeText(normalizeTicker(p.ticker)),
+        csvEscapeText(p.segment ?? "Outros"),
+        csvDecimal(Number(p.quantity)),
+        csvDecimal(Number(p.avgPrice), 2),
+        csvDecimal(Number(p.invested), 2),
+        p.price != null ? csvDecimal(Number(p.price), 2) : "",
+        p.marketValue != null ? csvDecimal(Number(p.marketValue), 2) : "",
+        p.gain != null ? csvDecimal(Number(p.gain), 2) : "",
+        p.dividends12m != null ? csvDecimal(Number(p.dividends12m), 2) : "",
+      ].join(";"),
+    );
+
+  return `${CSV_BOM}${[header, ...rows].join("\r\n")}`;
+}
+
+/** Exports buy/sell transactions in B3 Área do Investidor negotiation CSV layout, newest first. */
+export function buildB3TradesCsv(txs: TxInput[]): string {
+  const header = [
+    "Data do Negócio",
+    "Tipo de Movimentação",
+    "Mercado",
+    "Código de Negociação",
+    "Quantidade",
+    "Preço",
+    "Taxas",
+    "Valor",
+  ].join(";");
+
+  const sorted = [...txs].sort((a, b) => b.trade_date.localeCompare(a.trade_date));
+  const rows = sorted.map((tx) => {
+    const qty = Number(tx.quantity);
+    const price = Number(tx.price);
+    const fees = Number(tx.fees) || 0;
+    return [
+      formatB3Date(tx.trade_date),
+      tx.kind === "buy" ? "Compra" : "Venda",
+      "Mercado à Vista",
+      csvEscapeText(normalizeTicker(tx.ticker)),
+      csvDecimal(qty),
+      csvDecimal(price, 2),
+      csvDecimal(fees, 2),
+      csvDecimal(qty * price, 2),
+    ].join(";");
+  });
+
+  return `${CSV_BOM}${[header, ...rows].join("\r\n")}`;
+}

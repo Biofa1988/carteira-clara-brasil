@@ -1,16 +1,35 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { Download, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { buildB3TradesCsv, buildPositionsCsv, type TxKind } from "@/lib/fii";
 import { assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
-import { formatBRL, formatDate, formatNumber, formatSignedPct } from "@/lib/format";
+import { formatBRL, formatDate, formatNumber, formatSignedPct, todayISO } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, PageHeader, PriceBadge, QuotesStatus } from "@/components/app/ui";
 import { TransactionDialog } from "@/components/app/TransactionDialog";
 import { AssetDialog } from "@/components/app/AssetDialog";
+
+function downloadCsv(filename: string, content: string) {
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export const Route = createFileRoute("/_authenticated/carteira")({
   head: () => ({
@@ -49,13 +68,53 @@ function Carteira() {
   });
 
   const addBtn = <Button variant="hero"><Plus /> Operação</Button>;
+  const canExport = p.positions.length > 0 || p.transactions.length > 0;
+
+  function handleExportPositions() {
+    if (p.positions.length === 0) return;
+    downloadCsv(`trackfii-posicoes-${todayISO()}.csv`, buildPositionsCsv(p.positions));
+    toast.success("Posições exportadas em CSV");
+  }
+
+  function handleExportTrades() {
+    if (p.transactions.length === 0) return;
+    const txs = p.transactions.map((t) => ({
+      ticker: t.ticker,
+      kind: t.kind as TxKind,
+      quantity: Number(t.quantity),
+      price: Number(t.price),
+      fees: Number(t.fees),
+      trade_date: t.trade_date,
+    }));
+    downloadCsv(`trackfii-negociacoes-b3-${todayISO()}.csv`, buildB3TradesCsv(txs));
+    toast.success("Negociações (padrão B3) exportadas em CSV");
+  }
 
   return (
     <div>
       <PageHeader
         title="Carteira"
         subtitle={`${p.positions.length} fundo(s) · ${formatBRL(p.totals.patrimony)}`}
-        action={<TransactionDialog existingTickers={tickers} trigger={addBtn} />}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="soft" disabled={!canExport}>
+                  <Download /> Exportar CSV
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={p.positions.length === 0} onSelect={handleExportPositions}>
+                  Posições (FIIs, qtd e preço médio)
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={p.transactions.length === 0} onSelect={handleExportTrades}>
+                  Negociações (padrão B3)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <TransactionDialog existingTickers={tickers} trigger={addBtn} />
+          </div>
+        }
       />
       <QuotesStatus
         hasPositions={p.positions.length > 0}
