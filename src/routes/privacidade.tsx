@@ -17,7 +17,7 @@ export const Route = createFileRoute("/privacidade")({
 
 function Privacidade() {
   return (
-    <LegalPage title="Política de privacidade" updated="17/11/2026">
+    <LegalPage title="Política de privacidade" updated="30/11/2026">
       <p>
         Esta política explica como o <strong>TrackFii</strong> trata seus dados pessoais, em conformidade com a Lei Geral de Proteção de Dados (Lei
         nº 13.709/2018 — LGPD).
@@ -28,7 +28,7 @@ function Privacidade() {
         <li><strong>Carteira:</strong> fundos, operações de compra e venda, proventos, metas e alertas que você cadastra.</li>
         <li><strong>Perguntas ao TrackFii AI:</strong> o texto das suas perguntas e um resumo da sua carteira, enviados ao provedor de IA apenas para gerar a resposta.</li>
       </ul>
-      <p>Não pedimos CPF, dados bancários ou acesso à sua corretora. Senhas nunca são armazenadas pelo TrackFii: o login é feito por um serviço de autenticação seguro.</p>
+      <p>Não pedimos CPF, dados bancários, dados de cartão ou acesso à sua corretora. O TrackFii é gratuito e sem planos, então não há cobrança nem dados de pagamento. Senhas nunca são armazenadas pelo TrackFii: o login é feito por um serviço de autenticação seguro.</p>
       <h2>Como usamos</h2>
       <ul>
         <li>Calcular patrimônio, rentabilidade, proventos e alertas da sua carteira.</li>

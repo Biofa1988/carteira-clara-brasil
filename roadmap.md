@@ -27,4 +27,5 @@
 - [x] Relatório IRPF (proventos isentos, ganho de capital e exportação CSV)
 - [x] Comparação com o IFIX no Resumo (12 meses, retorno total)
 - [x] Painel administrativo (usuários, cache de mercado, sincronizações, atualização forçada)
-- [ ] Bloqueado/decisão do usuário: planos pagos, login Microsoft, push
+- [x] Modelo 100% gratuito, sem planos nem assinaturas
+- [ ] Bloqueado/decisão do usuário: login Microsoft, push

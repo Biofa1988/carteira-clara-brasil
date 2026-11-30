@@ -18,7 +18,6 @@ export interface AdminUser {
   lastSignIn: string | null;
   assets: number;
   alerts: number;
-  plan: string;
 }
 
 export interface AdminOverview {
@@ -63,7 +62,6 @@ export const getAdminOverview = createServerFn({ method: "POST" })
         lastSignIn: u.last_sign_in_at ?? null,
         assets: assets.get(u.id) ?? 0,
         alerts: alerts.get(u.id) ?? 0,
-        plan: "Grátis",
       }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 

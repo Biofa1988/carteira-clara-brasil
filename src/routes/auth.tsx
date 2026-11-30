@@ -108,7 +108,7 @@ function AuthPage() {
         <div className="surface p-6">
           <h1 className="text-2xl font-semibold">{title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "forgot" ? "Informe seu e-mail cadastrado." : "Sua carteira de FIIs sempre à mão."}
+            {mode === "forgot" ? "Informe seu e-mail cadastrado." : mode === "signup" ? "É grátis — sem planos nem cartão." : "Sua carteira de FIIs sempre à mão."}
           </p>
 
           {sent ? (

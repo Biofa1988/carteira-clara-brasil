@@ -129,12 +129,11 @@ function Admin() {
           <p className="p-4 text-sm text-muted-foreground">Nenhum usuário ainda.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-[640px] text-sm">
               <thead className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2">E-mail</th>
                   <th className="px-4 py-2">Login</th>
-                  <th className="px-4 py-2">Plano</th>
                   <th className="px-4 py-2 text-right">Ativos</th>
                   <th className="px-4 py-2 text-right">Alertas</th>
                   <th className="px-4 py-2">Cadastro</th>
@@ -146,7 +145,6 @@ function Admin() {
                   <tr key={u.id} className="border-b border-border last:border-0">
                     <td className="max-w-[240px] truncate px-4 py-2 font-medium">{u.email ?? "—"}</td>
                     <td className="px-4 py-2 text-muted-foreground">{PROVIDERS[u.provider] ?? u.provider}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{u.plan}</td>
                     <td className="num px-4 py-2 text-right">{formatNumber(u.assets)}</td>
                     <td className="num px-4 py-2 text-right">{formatNumber(u.alerts)}</td>
                     <td className="px-4 py-2 text-muted-foreground">{formatDateTime(u.createdAt)}</td>
