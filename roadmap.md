@@ -32,4 +32,5 @@
 - [x] Importação da planilha da B3 (posição ou histórico, .xlsx/.csv, tipo do fundo identificado)
 - [x] Preço teto por DY alvo (Carteira, Radar e página do FII) e retorno total com proventos
 - [x] Gráfico “Proventos por mês” do Resumo puxando os últimos 12 meses dos fundos automaticamente
+- [x] Cartões do Resumo (renda mensal, proventos 12m, yield on cost) usando os proventos pagos pelos fundos
 - [ ] Bloqueado/decisão do usuário: login Microsoft, push

@@ -2,9 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { BellRing, Plus, Wallet } from "lucide-react";
 import { usePortfolio } from "@/hooks/use-portfolio";
-import { useDividendHistory } from "@/hooks/use-dividend-history";
+import { useFundIncome } from "@/hooks/use-fund-income";
 import { alertsQuery, assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
-import { goalProgress, monthlyFundDividends } from "@/lib/fii";
+import { goalProgress } from "@/lib/fii";
 import { describeAlert, useAlertEvaluator } from "@/hooks/use-alert-eval";
 import { formatBRL, formatPct, formatSignedPct } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,7 @@ function Dashboard() {
 
   const evaluate = useAlertEvaluator(p);
   const triggered = alerts.filter((a) => evaluate(a).hit);
-  const dividendHistory = useDividendHistory(positions.map((x) => x.ticker));
+  const income = useFundIncome(positions);
 
   const bySegment = Object.values(
     positions.reduce<Record<string, { name: string; value: number }>>((acc, x) => {
@@ -52,14 +52,8 @@ function Dashboard() {
     }, {}),
   ).sort((a, b) => b.value - a.value);
 
-  const months = monthlyFundDividends(
-    dividendHistory.items,
-    positions.map((x) => ({ ticker: x.ticker, quantity: x.quantity })),
-    12,
-    new Date(),
-  );
-  const dividends12m = months.reduce((s, m) => s + m.total, 0);
-  const progress = goalProgress(totals.monthlyIncome, p.goal);
+  const progress = goalProgress(income.monthlyIncome, p.goal);
+  const yieldOnCost = totals.invested > 0 ? income.income12m / totals.invested : 0;
 
   if (positions.length === 0) {
     return (
@@ -122,9 +116,9 @@ function Dashboard() {
       )}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Renda mensal estimada" value={formatBRL(totals.monthlyIncome)} hint="média dos últimos 3 meses" />
-        <Stat label="Proventos 12 meses" value={formatBRL(totals.income12m)} hint="registrados por você" />
-        <Stat label="Yield on cost (12m)" value={formatPct(totals.yieldOnCost)} />
+        <Stat label="Renda mensal estimada" value={formatBRL(income.monthlyIncome)} hint="média dos últimos 3 meses pagos" />
+        <Stat label="Proventos 12 meses" value={formatBRL(income.income12m)} hint="pagos pelos fundos" />
+        <Stat label="Yield on cost (12m)" value={formatPct(yieldOnCost)} hint="proventos ÷ investido" />
         <Stat label="Fundos na carteira" value={positions.length} />
       </section>
 
@@ -137,7 +131,7 @@ function Dashboard() {
         </div>
         <div className="mt-4 flex items-end justify-between text-sm">
           <span className="num text-2xl font-semibold">{formatPct(progress)}</span>
-          <span className="text-muted-foreground">{formatBRL(totals.monthlyIncome)} de {formatBRL(p.goal)}/mês</span>
+          <span className="text-muted-foreground">{formatBRL(income.monthlyIncome)} de {formatBRL(p.goal)}/mês</span>
         </div>
         <Progress value={progress * 100} className="mt-3 h-2.5" />
       </section>
@@ -152,17 +146,17 @@ function Dashboard() {
               </p>
             </div>
             <div className="text-right">
-              <p className="num text-sm font-semibold text-gain">{formatBRL(dividends12m)}</p>
+              <p className="num text-sm font-semibold text-gain">{formatBRL(income.income12m)}</p>
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground">pago no período</p>
             </div>
           </div>
-          {dividendHistory.loading ? (
+          {income.loading ? (
             <div className="h-[220px] animate-pulse rounded-xl bg-muted/50" />
           ) : (
-            <DividendBars data={months} />
+            <DividendBars data={income.months} />
           )}
-          {dividendHistory.error && <p className="mt-2 text-xs text-muted-foreground">{dividendHistory.error}</p>}
-          {!dividendHistory.loading && dividendHistory.items.length === 0 && (
+          {income.error && <p className="mt-2 text-xs text-muted-foreground">{income.error}</p>}
+          {!income.loading && !income.hasData && (
             <p className="mt-2 text-xs text-muted-foreground">Ainda não encontrei o histórico público desses fundos.</p>
           )}
         </section>
