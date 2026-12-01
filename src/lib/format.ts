@@ -27,3 +27,21 @@ export const formatDateTime = (iso: string) => {
   const [d, t] = iso.split("T");
   return `${formatDate(d ?? iso)}${t ? ` ${t.slice(0, 5)}` : ""}`;
 };
+
+const relative = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
+/** "há 3 dias", "ontem", "agora" — handy for "última atividade" columns. */
+export function formatSince(iso: string | null | undefined, now: Date = new Date()): string {
+  if (!iso) return "—";
+  const diff = new Date(iso).getTime() - now.getTime();
+  if (Number.isNaN(diff)) return "—";
+  const minutes = Math.round(diff / 60_000);
+  if (Math.abs(minutes) < 1) return "agora";
+  if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 24) return relative.format(hours, "hour");
+  const days = Math.round(hours / 24);
+  if (Math.abs(days) < 30) return relative.format(days, "day");
+  const months = Math.round(days / 30);
+  if (Math.abs(months) < 12) return relative.format(months, "month");
+  return relative.format(Math.round(months / 12), "year");
+}
