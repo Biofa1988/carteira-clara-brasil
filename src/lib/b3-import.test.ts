@@ -201,27 +201,38 @@ describe("helpers", () => {
 });
 
 describe("segment detection", () => {
-  it("maps the market segment spellings to the app labels", () => {
-    expect(segmentFromMarket("Shoppings")).toBe("Shoppings");
-    expect(segmentFromMarket("Logística")).toBe("Logística");
-    expect(segmentFromMarket("Lajes Corporativas")).toBe("Lajes corporativas");
-    expect(segmentFromMarket("Papel")).toBe("Papel (recebíveis)");
-    expect(segmentFromMarket("Fundo de Fundos")).toBe("Fundo de fundos");
-    expect(segmentFromMarket("Hotel")).toBe("Hotéis");
-    expect(segmentFromMarket("FIAGRO")).toBe("Agro");
-    expect(segmentFromMarket("Híbrido")).toBe("Híbrido");
+  it("maps the market segment spellings to the standard categories", () => {
+    expect(segmentFromMarket("Shoppings")).toBe("Tijolo – Shopping");
+    expect(segmentFromMarket("Logística")).toBe("Tijolo – Logística");
+    expect(segmentFromMarket("Lajes Corporativas")).toBe("Tijolo – Lajes Corporativas");
+    expect(segmentFromMarket("Papel")).toBe("Papel – CRI / Recebíveis");
+    expect(segmentFromMarket("Fundo de Fundos")).toBe("Fundo de Fundos (FOF)");
+    expect(segmentFromMarket("Hotel")).toBe("Tijolo – Hotéis");
+    expect(segmentFromMarket("FIAGRO")).toBe("Fiagro – Agronegócio");
+    expect(segmentFromMarket("Híbrido")).toBe("Híbrido / Multiestratégia");
+    expect(segmentFromMarket("Residencial")).toBe("Tijolo – Residencial");
+    expect(segmentFromMarket("Hospitalar")).toBe("Tijolo – Hospitalar");
+    expect(segmentFromMarket("Educacional")).toBe("Tijolo – Educacional");
+    expect(segmentFromMarket("Varejo")).toBe("Tijolo – Varejo");
+    expect(segmentFromMarket("Desenvolvimento")).toBe("Desenvolvimento Imobiliário");
+    expect(segmentFromMarket("Terras Agrícolas")).toBe("Fiagro – Terras Agrícolas");
+    expect(segmentFromMarket("Renda Urbana")).toBe("Tijolo – Varejo");
     expect(segmentFromMarket(null)).toBeNull();
   });
 
   it("infers the type from the B3 product description", () => {
-    expect(segmentFromProductName("XP LOG FDO INV IMOB - FII")).toBe("Logística");
-    expect(segmentFromProductName("VINCI LOGÍSTICA FII RESP LIM")).toBe("Logística");
-    expect(segmentFromProductName("XP MALLS FDO INV IMOB FII RESP LIM")).toBe("Shoppings");
-    expect(segmentFromProductName("HEDGE TOP FOFII 3 FII RESP LIM")).toBe("Fundo de fundos");
-    expect(segmentFromProductName("FDO INV IMOB - FII HOTEL MAXINVEST RESP LIM")).toBe("Hotéis");
-    expect(segmentFromProductName("FII REC RECEBIVEIS IMOBILIARIOS RESP LIM")).toBe("Papel (recebíveis)");
-    expect(segmentFromProductName("SUNO AGRO - FIAGRO RESP LIM")).toBe("Agro");
-    expect(segmentFromProductName("FUNDO DE INVEST IMOB RIZA TERRAX RESP LIM")).toBe("Agro");
+    expect(segmentFromProductName("XP LOG FDO INV IMOB - FII")).toBe("Tijolo – Logística");
+    expect(segmentFromProductName("VINCI LOGÍSTICA FII RESP LIM")).toBe("Tijolo – Logística");
+    expect(segmentFromProductName("XP MALLS FDO INV IMOB FII RESP LIM")).toBe("Tijolo – Shopping");
+    expect(segmentFromProductName("HEDGE TOP FOFII 3 FII RESP LIM")).toBe("Fundo de Fundos (FOF)");
+    expect(segmentFromProductName("FDO INV IMOB - FII HOTEL MAXINVEST RESP LIM")).toBe("Tijolo – Hotéis");
+    expect(segmentFromProductName("FII REC RECEBIVEIS IMOBILIARIOS RESP LIM")).toBe("Papel – CRI / Recebíveis");
+    expect(segmentFromProductName("SUNO AGRO - FIAGRO RESP LIM")).toBe("Fiagro – Agronegócio");
+    expect(segmentFromProductName("FUNDO DE INVEST IMOB RIZA TERRAX RESP LIM")).toBe("Fiagro – Agronegócio");
+    expect(segmentFromProductName("FDO INV IMOB - FIAGRO TERRAS AGRICOLAS RESP LIM")).toBe("Fiagro – Terras Agrícolas");
+    expect(segmentFromProductName("FII HOSPITAL DA CRUZ RESP LIM")).toBe("Tijolo – Hospitalar");
+    expect(segmentFromProductName("FDO INV IMOB EDUCACIONAL RESP LIM")).toBe("Tijolo – Educacional");
+    expect(segmentFromProductName("FII VAREJO RESP LIM")).toBe("Tijolo – Varejo");
   });
 
   it("leaves ambiguous descriptions to the market segment", () => {
@@ -253,27 +264,35 @@ describe("segment detection", () => {
       ],
     );
     expect(segments).toEqual({
-      BTHF11: "Híbrido",
-      XPML11: "Shoppings",
-      SNAG11: "Agro",
-      IRIM11: "Papel (recebíveis)",
-      KNRI11: "Lajes corporativas",
+      BTHF11: "Híbrido / Multiestratégia",
+      XPML11: "Tijolo – Shopping",
+      SNAG11: "Fiagro – Agronegócio",
+      IRIM11: "Papel – CRI / Recebíveis",
+      KNRI11: "Tijolo – Lajes Corporativas",
     });
   });
 
-  it("fixes only funds still marked Outros", () => {
+  it("rewrites legacy labels and fills funds still marked Outros", () => {
     const fixes = planSegmentFixes(
       [
         { ticker: "HGLG11", segment: "Outros" },
         { ticker: "XPML11", segment: "Shoppings" },
         { ticker: "BTHF11", segment: null },
         { ticker: "SNAG11" },
+        { ticker: "KNRI11", segment: "Tijolo – Lajes Corporativas" },
       ],
-      { HGLG11: "Logística", XPML11: "Shoppings", BTHF11: "Outros", SNAG11: "Agro" },
+      {
+        HGLG11: "Tijolo – Logística",
+        XPML11: "Shoppings",
+        BTHF11: "Outros",
+        SNAG11: "Fiagro – Agronegócio",
+        KNRI11: "Tijolo – Lajes Corporativas",
+      },
     );
     expect(fixes).toEqual([
-      { ticker: "HGLG11", segment: "Logística" },
-      { ticker: "SNAG11", segment: "Agro" },
+      { ticker: "HGLG11", segment: "Tijolo – Logística" },
+      { ticker: "SNAG11", segment: "Fiagro – Agronegócio" },
+      { ticker: "XPML11", segment: "Tijolo – Shopping" },
     ]);
   });
 });

@@ -8,9 +8,12 @@ import {
   goalProgress,
   isAlertTriggered,
   monthlyFundDividends,
+  normalizeSegment,
   priceCeiling,
   projectedMonthlyIncome,
   quantityHeldAt,
+  SEGMENTS,
+  segmentFromText,
   totalReturn,
   upcomingDividends,
 } from "./fii";
@@ -126,6 +129,38 @@ describe("isAlertTriggered", () => {
     expect(isAlertTriggered("below", 10, 10.01)).toBe(false);
     expect(isAlertTriggered("above", 10, 10)).toBe(true);
     expect(isAlertTriggered("above", 10, null)).toBe(false);
+  });
+});
+
+describe("categorias padrão dos ativos", () => {
+  it("keeps the 14 standard categories plus the Outros fallback", () => {
+    expect(SEGMENTS).toHaveLength(15);
+    expect(SEGMENTS[0]).toBe("Papel – CRI / Recebíveis");
+    expect(SEGMENTS[13]).toBe("Fiagro – Terras Agrícolas");
+    expect(SEGMENTS[14]).toBe("Outros");
+  });
+
+  it("round-trips every standard label without changes", () => {
+    for (const label of SEGMENTS) expect(normalizeSegment(label)).toBe(label);
+  });
+
+  it("maps legacy labels and market spellings to the standard categories", () => {
+    expect(normalizeSegment("Shoppings")).toBe("Tijolo – Shopping");
+    expect(normalizeSegment("Papel (recebíveis)")).toBe("Papel – CRI / Recebíveis");
+    expect(normalizeSegment("Fundo de fundos")).toBe("Fundo de Fundos (FOF)");
+    expect(normalizeSegment("Lajes corporativas")).toBe("Tijolo – Lajes Corporativas");
+    expect(normalizeSegment("Híbrido")).toBe("Híbrido / Multiestratégia");
+    expect(normalizeSegment("Agro")).toBe("Fiagro – Agronegócio");
+    expect(normalizeSegment("Renda urbana")).toBe("Tijolo – Varejo");
+    expect(normalizeSegment("hotel")).toBe("Tijolo – Hotéis");
+  });
+
+  it("falls back to Outros when the label is unknown or empty", () => {
+    expect(normalizeSegment("")).toBe("Outros");
+    expect(normalizeSegment(null)).toBe("Outros");
+    expect(normalizeSegment("Fundo de papel higiênico")).toBe("Outros");
+    expect(segmentFromText("")).toBeNull();
+    expect(segmentFromText("Outros")).toBe("Outros");
   });
 });
 

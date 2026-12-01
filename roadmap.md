@@ -34,4 +34,5 @@
 - [x] Gráfico “Proventos por mês” do Resumo puxando os últimos 12 meses dos fundos automaticamente
 - [x] Cartões do Resumo (renda mensal, proventos 12m, yield on cost) usando os proventos pagos pelos fundos
 - [x] Painel admin: busca, ordenação, paginação e “última atividade” real por usuário
+- [x] Categorias padronizadas dos ativos (Papel, Tijolo, Desenvolvimento, FOF, Híbrido, Fiagro) com migração dos tipos antigos
 - [ ] Bloqueado/decisão do usuário: login Microsoft, push

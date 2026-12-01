@@ -25,18 +25,110 @@ export interface Position {
   realized: number;
 }
 
+/**
+ * Standard fund categories (segment stored in `assets.segment`). The labels are the ones shown in
+ * the asset dialog, the portfolio cards and the allocation chart; imports map market/B3 spellings
+ * into them with `normalizeSegment`. "Outros" stays as the fallback for funds not yet classified.
+ */
 export const SEGMENTS = [
-  "Logística",
-  "Shoppings",
-  "Lajes corporativas",
-  "Papel (recebíveis)",
-  "Híbrido",
-  "Fundo de fundos",
-  "Renda urbana",
-  "Hotéis",
-  "Agro",
+  "Papel – CRI / Recebíveis",
+  "Tijolo – Logística",
+  "Tijolo – Shopping",
+  "Tijolo – Lajes Corporativas",
+  "Tijolo – Varejo",
+  "Tijolo – Residencial",
+  "Tijolo – Hospitalar",
+  "Tijolo – Educacional",
+  "Tijolo – Hotéis",
+  "Desenvolvimento Imobiliário",
+  "Fundo de Fundos (FOF)",
+  "Híbrido / Multiestratégia",
+  "Fiagro – Agronegócio",
+  "Fiagro – Terras Agrícolas",
   "Outros",
 ] as const;
+
+export type Segment = (typeof SEGMENTS)[number];
+
+/** Accent/punctuation-insensitive key so "Logística", "logistica" and "Tijolo – Logística" match. */
+function segmentKey(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+const SEGMENT_BY_KEY = new Map<string, Segment>(SEGMENTS.map((s) => [segmentKey(s), s]));
+
+/** Market/B3/legacy spellings mapped to the standard labels. */
+const SEGMENT_ALIASES: Record<string, Segment> = {
+  // Papel
+  papel: "Papel – CRI / Recebíveis",
+  "papel cri": "Papel – CRI / Recebíveis",
+  "papel recebiveis": "Papel – CRI / Recebíveis",
+  recebiveis: "Papel – CRI / Recebíveis",
+  "recebiveis imobiliarios": "Papel – CRI / Recebíveis",
+  cri: "Papel – CRI / Recebíveis",
+  "cri recebiveis": "Papel – CRI / Recebíveis",
+  "credito imobiliario": "Papel – CRI / Recebíveis",
+  // Tijolo
+  logistica: "Tijolo – Logística",
+  galpoes: "Tijolo – Logística",
+  "galpoes logisticos": "Tijolo – Logística",
+  shopping: "Tijolo – Shopping",
+  shoppings: "Tijolo – Shopping",
+  mall: "Tijolo – Shopping",
+  malls: "Tijolo – Shopping",
+  "lajes corporativas": "Tijolo – Lajes Corporativas",
+  lajes: "Tijolo – Lajes Corporativas",
+  corporativo: "Tijolo – Lajes Corporativas",
+  escritorios: "Tijolo – Lajes Corporativas",
+  varejo: "Tijolo – Varejo",
+  "renda urbana": "Tijolo – Varejo",
+  "renda de rua": "Tijolo – Varejo",
+  residencial: "Tijolo – Residencial",
+  hospitalar: "Tijolo – Hospitalar",
+  hospital: "Tijolo – Hospitalar",
+  saude: "Tijolo – Hospitalar",
+  educacional: "Tijolo – Educacional",
+  educacao: "Tijolo – Educacional",
+  hoteis: "Tijolo – Hotéis",
+  hotel: "Tijolo – Hotéis",
+  "desenvolvimento imobiliario": "Desenvolvimento Imobiliário",
+  desenvolvimento: "Desenvolvimento Imobiliário",
+  incorporacao: "Desenvolvimento Imobiliário",
+  // Outros tipos
+  "fundo de fundos": "Fundo de Fundos (FOF)",
+  "fundo de fundo": "Fundo de Fundos (FOF)",
+  fof: "Fundo de Fundos (FOF)",
+  hibrido: "Híbrido / Multiestratégia",
+  multiestrategia: "Híbrido / Multiestratégia",
+  misto: "Híbrido / Multiestratégia",
+  agro: "Fiagro – Agronegócio",
+  fiagro: "Fiagro – Agronegócio",
+  agronegocio: "Fiagro – Agronegócio",
+  agricola: "Fiagro – Agronegócio",
+  "terras agricolas": "Fiagro – Terras Agrícolas",
+  terras: "Fiagro – Terras Agrícolas",
+  farmland: "Fiagro – Terras Agrícolas",
+  outros: "Outros",
+  outro: "Outros",
+  "nao classificado": "Outros",
+};
+
+/** Maps any known spelling (market, B3, old app labels) to a standard segment; null when unknown. */
+export function segmentFromText(raw: string | null | undefined): Segment | null {
+  const key = segmentKey(String(raw ?? ""));
+  if (!key) return null;
+  return SEGMENT_BY_KEY.get(key) ?? SEGMENT_ALIASES[key] ?? null;
+}
+
+/** Standard segment for display/storage; unknown or empty labels become "Outros". */
+export function normalizeSegment(raw: string | null | undefined): Segment {
+  return segmentFromText(raw) ?? "Outros";
+}
 
 export function normalizeTicker(raw: string): string {
   return raw.trim().toUpperCase().replace(/\s+/g, "");

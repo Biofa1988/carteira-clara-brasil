@@ -92,21 +92,14 @@ export function ImportB3Dialog({
         if (assetError) throw assetError;
       }
 
-      // Heal funds imported before type detection existed: only rows still marked "Outros".
+      // Heal funds imported before type detection existed (still "Outros" or with an old label).
       if (segmentFixes.length > 0) {
-        const bySegment = new Map<string, string[]>();
         for (const fix of segmentFixes) {
-          const list = bySegment.get(fix.segment) ?? [];
-          list.push(fix.ticker);
-          bySegment.set(fix.segment, list);
-        }
-        for (const [segment, tickers] of bySegment) {
           const { error: fixError } = await supabase
             .from("assets")
-            .update({ segment })
+            .update({ segment: fix.segment })
             .eq("user_id", userId)
-            .eq("segment", "Outros")
-            .in("ticker", tickers);
+            .eq("ticker", fix.ticker);
           if (fixError) throw fixError;
         }
       }

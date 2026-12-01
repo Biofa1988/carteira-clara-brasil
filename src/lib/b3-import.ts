@@ -1,7 +1,7 @@
 // Pure parsers for B3 "Área do Investidor" Excel/CSV exports (positions and trade history).
 // No I/O — covered by b3-import.test.ts. UI only reads the file and sends the result to Supabase.
 
-import { round2, SEGMENTS, type TxKind } from "./fii";
+import { round2, segmentFromText, type TxKind } from "./fii";
 
 export type B3Cell = string | number | boolean | Date | null | undefined;
 
@@ -103,50 +103,36 @@ export function isFiiCode(ticker: string): boolean {
 
 // ---------- Segment (asset type) detection ----------
 
-const SEGMENT_BY_KEY = new Map(SEGMENTS.map((s) => [norm(s), s as string]));
-
-/** Fundamentus/B3 segment spellings mapped to the labels used in the app. */
-const SEGMENT_ALIASES: Record<string, string> = {
-  papel: "Papel (recebíveis)",
-  recebiveis: "Papel (recebíveis)",
-  "papel recebiveis": "Papel (recebíveis)",
-  "lajes corporativas": "Lajes corporativas",
-  lajes: "Lajes corporativas",
-  fof: "Fundo de fundos",
-  "fundo de fundo": "Fundo de fundos",
-  "fundo de fundos": "Fundo de fundos",
-  hotel: "Hotéis",
-  hoteis: "Hotéis",
-  fiagro: "Agro",
-  "renda urbana": "Renda urbana",
-};
-
-/** Maps a market segment (Fundamentus/B3) to one of the app's `SEGMENTS`; null when unknown. */
+/** Maps a market segment (Fundamentus/B3) to one of the standard categories; null when unknown. */
 export function segmentFromMarket(raw: string | null | undefined): string | null {
-  const key = norm(raw);
-  if (!key) return null;
-  return SEGMENT_BY_KEY.get(key) ?? SEGMENT_ALIASES[key] ?? null;
+  return segmentFromText(raw);
 }
 
 /**
  * Infers the fund type from the B3 product description, e.g.
- * "XP MALLS FDO INV IMOB FII" → Shoppings, "SUNO AGRO - FIAGRO" → Agro.
+ * "XP MALLS FDO INV IMOB FII" → Tijolo – Shopping, "SUNO AGRO - FIAGRO" → Fiagro – Agronegócio.
  * Ambiguous names (real estate hedge funds, "renda imobiliária") return null so the
  * market segment wins instead of guessing.
  */
 export function segmentFromProductName(raw: string | null | undefined): string | null {
   const n = norm(raw);
   if (!n) return null;
-  if (n.includes("logistic") || /\blog\b/.test(n)) return "Logística";
-  if (n.includes("mall") || n.includes("shopping")) return "Shoppings";
-  if (n.includes("laje") || n.includes("corporativ")) return "Lajes corporativas";
+  if (n.includes("terras agricolas") || n.includes("terra agricola") || n.includes("farmland"))
+    return "Fiagro – Terras Agrícolas";
+  if (n.includes("logistic") || /\blog\b/.test(n)) return "Tijolo – Logística";
+  if (n.includes("mall") || n.includes("shopping")) return "Tijolo – Shopping";
+  if (n.includes("laje") || n.includes("corporativ")) return "Tijolo – Lajes Corporativas";
   if (n.includes("papel") || n.includes("recebiv") || n.includes("credito") || n.includes("iridium"))
-    return "Papel (recebíveis)";
-  if (n.includes("fof") || n.includes("fundo de fundo") || n.includes("hedge top")) return "Fundo de fundos";
-  if (n.includes("hotel")) return "Hotéis";
-  if (n.includes("agro") || n.includes("terrax") || n.includes("rural")) return "Agro";
-  if (n.includes("hibrido") || n.includes("misto")) return "Híbrido";
-  if (n.includes("urbana") || n.includes("urban")) return "Renda urbana";
+    return "Papel – CRI / Recebíveis";
+  if (n.includes("fof") || n.includes("fundo de fundo") || n.includes("hedge top")) return "Fundo de Fundos (FOF)";
+  if (n.includes("hotel")) return "Tijolo – Hotéis";
+  if (n.includes("hospital") || n.includes("saude")) return "Tijolo – Hospitalar";
+  if (n.includes("educac")) return "Tijolo – Educacional";
+  if (n.includes("residencial")) return "Tijolo – Residencial";
+  if (n.includes("varejo") || n.includes("urbana") || n.includes("urban")) return "Tijolo – Varejo";
+  if (n.includes("desenvolv") || n.includes("incorpora")) return "Desenvolvimento Imobiliário";
+  if (n.includes("agro") || n.includes("terrax") || n.includes("rural")) return "Fiagro – Agronegócio";
+  if (n.includes("hibrido") || n.includes("misto")) return "Híbrido / Multiestratégia";
   return null;
 }
 
@@ -176,8 +162,9 @@ export function resolveImportSegments(result: B3ParseResult, market: SegmentSour
 }
 
 /**
- * Funds already in the portfolio that are still "Outros" and have a better type known
- * (from the imported file or from market data). User-chosen segments are never overwritten.
+ * Brings stored assets to the standard categories: legacy spellings from older versions are rewritten,
+ * and funds still unknown ("Outros") take the type informed by the file or market data. Categories the
+ * user already chose are kept. Returns only rows that actually change.
  */
 export function planSegmentFixes(
   current: { ticker: string; segment?: string | null }[],
@@ -189,10 +176,12 @@ export function planSegmentFixes(
     const ticker = p.ticker.toUpperCase();
     if (seen.has(ticker)) continue;
     seen.add(ticker);
-    if ((p.segment ?? "Outros") !== "Outros") continue;
-    const segment = desired[ticker];
-    if (!segment || segment === "Outros") continue;
-    out.push({ ticker, segment });
+    const stored = (p.segment ?? "").trim();
+    const known = segmentFromText(stored);
+    const base = known && known !== "Outros" ? known : null;
+    const target = base ?? segmentFromText(desired[ticker]);
+    if (!target || target === "Outros" || target === stored) continue;
+    out.push({ ticker, segment: target });
   }
   return out.sort((a, b) => a.ticker.localeCompare(b.ticker));
 }

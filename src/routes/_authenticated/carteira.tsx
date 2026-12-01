@@ -5,7 +5,7 @@ import { Download, FileSpreadsheet, Pencil, Plus, Tags, Trash2, Wallet } from "l
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePortfolio } from "@/hooks/use-portfolio";
-import { buildB3TradesCsv, buildPositionsCsv, ceilingStatus, priceCeiling, type TxKind } from "@/lib/fii";
+import { buildB3TradesCsv, buildPositionsCsv, ceilingStatus, normalizeSegment, priceCeiling, type TxKind } from "@/lib/fii";
 import { planSegmentFixes, segmentFromMarket } from "@/lib/b3-import";
 import { useTargetYield } from "@/hooks/use-target-yield";
 import { getMarket } from "@/lib/market.functions";
@@ -77,6 +77,9 @@ function Carteira() {
   const addBtn = <Button variant="hero"><Plus /> Operação</Button>;
   const canExport = p.positions.length > 0 || p.transactions.length > 0;
   const missingTypes = p.positions.filter((x) => x.segment === "Outros").length;
+  /** Assets stored with labels from the older category list, e.g. "Shoppings" instead of "Tijolo – Shopping". */
+  const legacyTypes = p.assets.filter((a) => normalizeSegment(a.segment) !== a.segment).length;
+  const typesToFix = missingTypes + legacyTypes;
   const existingTrades = p.transactions.map((t) => ({
     ticker: t.ticker,
     kind: t.kind as TxKind,
@@ -92,7 +95,10 @@ function Carteira() {
   );
 
   const fetchMarket = useServerFn(getMarket);
-  /** Fills the segment of funds still marked "Outros" using the market data (no file needed). */
+  /**
+   * Brings the user's assets to the standard categories, without a file: legacy labels are rewritten
+   * and funds still "Outros" take the type known from the market data.
+   */
   const fixTypes = useMutation({
     mutationFn: async () => {
       const userId = await currentUserId();
@@ -100,30 +106,28 @@ function Carteira() {
       const desired = Object.fromEntries(
         market.rows.map((r) => [r.ticker.toUpperCase(), segmentFromMarket(r.segment) ?? "Outros"]),
       );
-      const fixes = planSegmentFixes(p.positions, desired);
-      const bySegment = new Map<string, string[]>();
+      const { data: rows, error } = await supabase.from("assets").select("ticker, segment").eq("user_id", userId);
+      if (error) throw error;
+      const fixes = planSegmentFixes(rows ?? [], desired);
       for (const fix of fixes) {
-        const list = bySegment.get(fix.segment) ?? [];
-        list.push(fix.ticker);
-        bySegment.set(fix.segment, list);
-      }
-      for (const [segment, tickers] of bySegment) {
-        const { error } = await supabase
+        const { error: updateError } = await supabase
           .from("assets")
-          .update({ segment })
+          .update({ segment: fix.segment })
           .eq("user_id", userId)
-          .eq("segment", "Outros")
-          .in("ticker", tickers);
-        if (error) throw error;
+          .eq("ticker", fix.ticker);
+        if (updateError) throw updateError;
       }
-      return { fixed: fixes.length, pending: p.positions.filter((x) => x.segment === "Outros").length };
+      const updated = new Set(fixes.map((f) => f.ticker));
+      const pending = (rows ?? []).filter(
+        (r) => normalizeSegment(r.segment) === "Outros" && !updated.has(r.ticker.toUpperCase()),
+      ).length;
+      return { fixed: fixes.length, pending };
     },
     onSuccess: ({ fixed, pending }) => {
       if (fixed === 0) {
         toast.info("Não encontrei um tipo melhor para os fundos restantes. Ajuste manualmente no lápis do fundo.");
       } else {
-        const left = pending - fixed;
-        toast.success(`${fixed} fundo(s) classificado(s) por segmento${left > 0 ? ` · ${left} sem tipo` : ""}`);
+        toast.success(`${fixed} fundo(s) com o tipo ajustado${pending > 0 ? ` · ${pending} sem tipo` : ""}`);
       }
       qc.invalidateQueries({ queryKey: ["assets"] });
     },
@@ -157,9 +161,9 @@ function Carteira() {
         subtitle={`${p.positions.length} fundo(s) · ${formatBRL(p.totals.patrimony)}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {missingTypes > 0 && (
+            {typesToFix > 0 && (
               <Button variant="ghost" onClick={() => fixTypes.mutate()} disabled={fixTypes.isPending}>
-                <Tags /> {fixTypes.isPending ? "Identificando…" : `Identificar tipos (${missingTypes})`}
+                <Tags /> {fixTypes.isPending ? "Identificando…" : `Identificar tipos (${typesToFix})`}
               </Button>
             )}
             <ImportB3Dialog trigger={importBtn} positions={p.positions} transactions={existingTrades} />

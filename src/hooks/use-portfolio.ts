@@ -8,6 +8,7 @@ import {
   computePositions,
   dividendsLast12m,
   isB3Open,
+  normalizeSegment,
   normalizeTicker,
   projectedMonthlyIncome,
   quoteRefreshMs,
@@ -114,7 +115,7 @@ export function usePortfolio() {
       const total = totalReturn(marketValue, dividendsTotal, p.invested);
       return {
         ticker: p.ticker,
-        segment: asset?.segment ?? "Outros",
+        segment: normalizeSegment(asset?.segment),
         name: q?.name ?? null,
         quantity: p.quantity,
         avgPrice: p.avgPrice,
