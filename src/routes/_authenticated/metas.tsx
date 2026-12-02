@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { BellPlus, BellRing, Trash2 } from "lucide-react";
+import { BellPlus, BellRing, Check, ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { useIncomeSummary } from "@/hooks/use-income";
+import { useAlertEvents } from "@/hooks/use-ticker-events";
 import { alertsQuery, assetsQuery, currentUserId, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
 import { capitalNeededForGoal, goalProgress, isValidTicker, normalizeTicker, type AlertKind } from "@/lib/fii";
-import { ALERT_KINDS, describeAlert, useAlertEvaluator } from "@/hooks/use-alert-eval";
+import { ALERT_KINDS, describeAlert, isEventAlertKind, useAlertEvaluator } from "@/hooks/use-alert-eval";
 import { TickerLink } from "@/components/app/market";
 import { formatBRL, formatPct } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -48,10 +50,13 @@ function Metas() {
   const [aPrice, setAPrice] = useState("");
   const [aDir, setADir] = useState<"below" | "above">("below");
   const [aKind, setAKind] = useState<AlertKind>("price");
-  const evaluate = useAlertEvaluator(p);
+  const income = useIncomeSummary(p);
+  const events = useAlertEvents(alerts);
+  const evaluate = useAlertEvaluator(p, events);
+  const needsValue = ALERT_KINDS[aKind].needsValue;
 
-  const progress = goalProgress(p.totals.monthlyIncome, p.goal);
-  const needed = capitalNeededForGoal(p.goal, p.totals.monthlyIncome, p.totals.patrimony);
+  const progress = goalProgress(income.monthlyIncome, p.goal);
+  const needed = capitalNeededForGoal(p.goal, income.monthlyIncome, p.totals.patrimony);
 
   const saveGoal = useMutation({
     mutationFn: async () => {
@@ -75,10 +80,12 @@ function Metas() {
       const t = normalizeTicker(aTicker);
       if (!isValidTicker(t)) throw new Error("Ticker inválido (ex.: MXRF11)");
       const price = Number(aPrice.replace(",", "."));
-      if (!(price > 0)) throw new Error("Valor alvo inválido");
+      if (needsValue && !(price > 0)) throw new Error("Valor alvo inválido");
       const userId = await currentUserId();
       const direction = aKind === "price" ? aDir : aKind === "pvp" ? "below" : "above";
-      const { error } = await supabase.from("price_alerts").insert({ user_id: userId, ticker: t, target_price: price, direction, kind: aKind });
+      const { error } = await supabase
+        .from("price_alerts")
+        .insert({ user_id: userId, ticker: t, target_price: needsValue ? price : 0, direction, kind: aKind });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -108,6 +115,21 @@ function Metas() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const markSeen = useMutation({
+    mutationFn: async ({ id, key }: { id: string; key: string }) => {
+      const { error } = await supabase
+        .from("price_alerts")
+        .update({ seen_event: key, seen_at: new Date().toISOString() })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Alerta marcado como visto");
+      qc.invalidateQueries({ queryKey: ["alerts"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
     <div className="grid gap-6">
       <PageHeader title="Metas e alertas" subtitle="Planeje sua renda passiva e vigie preços" />
@@ -117,14 +139,19 @@ function Metas() {
         <div className="mt-4 flex items-end justify-between">
           <span className="num text-4xl font-semibold">{formatPct(progress)}</span>
           <span className="text-right text-sm text-muted-foreground">
-            {formatBRL(p.totals.monthlyIncome)}
+            {formatBRL(income.monthlyIncome)}
             <br />de {formatBRL(p.goal)}/mês
           </span>
         </div>
         <Progress value={progress * 100} className="mt-3 h-3" />
+        <p className="mt-3 text-xs text-muted-foreground">
+          {income.source === "fund"
+            ? "Renda calculada com os proventos pagos pelos fundos sobre a sua posição atual."
+            : "Renda calculada com os proventos que você registrou."}
+        </p>
         <p className="mt-4 text-sm text-muted-foreground">
           {needed == null
-            ? "Registre proventos para estimarmos quanto falta investir."
+            ? "Registre a carteira ou os proventos para estimarmos quanto falta investir."
             : needed === 0
               ? "Parabéns! Sua renda estimada já atinge a meta."
               : <>No rendimento atual, faltam cerca de <span className="num font-semibold text-foreground">{formatBRL(needed)}</span> investidos para atingir a meta.</>}
@@ -172,7 +199,9 @@ function Metas() {
           ))}
         </div>
         <form
-          className={`mt-4 grid gap-3 sm:items-end ${aKind === "price" ? "sm:grid-cols-[1fr_1fr_auto_auto]" : "sm:grid-cols-[1fr_1fr_auto]"}`}
+          className={`mt-4 grid gap-3 sm:items-end ${
+            needsValue ? (aKind === "price" ? "sm:grid-cols-[1fr_1fr_auto_auto]" : "sm:grid-cols-[1fr_1fr_auto]") : "sm:grid-cols-[1fr_auto]"
+          }`}
           onSubmit={(e) => {
             e.preventDefault();
             addAlert.mutate();
@@ -182,12 +211,14 @@ function Metas() {
             <Label htmlFor="al-t">Ticker</Label>
             <Input id="al-t" placeholder="HGLG11" value={aTicker} onChange={(e) => setATicker(e.target.value.toUpperCase())} required />
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="al-p">
-              {aKind === "price" ? "Preço alvo (R$)" : aKind === "dy" ? "DY mínimo (% ao ano)" : aKind === "pvp" ? "P/VP máximo (ex.: 0,90)" : "Oscilação mínima (%)"}
-            </Label>
-            <Input id="al-p" inputMode="decimal" placeholder={aKind === "dy" ? "10" : aKind === "pvp" ? "0,90" : aKind === "change" ? "5" : ""} value={aPrice} onChange={(e) => setAPrice(e.target.value)} required />
-          </div>
+          {needsValue && (
+            <div className="grid gap-2">
+              <Label htmlFor="al-p">
+                {aKind === "price" ? "Preço alvo (R$)" : aKind === "dy" ? "DY mínimo (% ao ano)" : aKind === "pvp" ? "P/VP máximo (ex.: 0,90)" : "Oscilação mínima (%)"}
+              </Label>
+              <Input id="al-p" inputMode="decimal" placeholder={aKind === "dy" ? "10" : aKind === "pvp" ? "0,90" : aKind === "change" ? "5" : ""} value={aPrice} onChange={(e) => setAPrice(e.target.value)} required />
+            </div>
+          )}
           {aKind === "price" && (
             <ToggleGroup type="single" value={aDir} onValueChange={(v) => v && setADir(v as "below" | "above")} className="grid grid-cols-2 rounded-lg bg-muted p-1">
               <ToggleGroupItem value="below" className="data-[state=on]:bg-secondary">Cair até</ToggleGroupItem>
@@ -197,7 +228,9 @@ function Metas() {
           <Button type="submit" variant="hero" disabled={addAlert.isPending}>Criar</Button>
         </form>
         <p className="mt-3 text-xs text-muted-foreground">
-          Os alertas aparecem no Resumo quando a condição é atingida. Preço e oscilação usam a cotação ao vivo; DY e P/VP usam os indicadores diários.
+          {needsValue
+            ? "Os alertas aparecem no Resumo quando a condição é atingida. Preço e oscilação usam a cotação ao vivo; DY e P/VP usam os indicadores diários."
+            : "Avisamos no Resumo assim que o fundo anunciar um novo provento ou publicar um fato relevante depois da criação do alerta. Marque como visto para silenciar."}
         </p>
       </section>
 
@@ -206,7 +239,8 @@ function Metas() {
           <p className="text-sm text-muted-foreground">Nenhum alerta criado.</p>
         ) : (
           alerts.map((a) => {
-            const { hit, current } = evaluate(a);
+            const { hit, current, eventKey, eventUrl } = evaluate(a);
+            const event = isEventAlertKind(a.kind);
             return (
               <article key={a.id} className={`surface flex items-center justify-between gap-3 p-4 ${hit ? "shadow-glow" : ""}`}>
                 <div className="min-w-0">
@@ -216,10 +250,22 @@ function Metas() {
                   </p>
                   <p className="num mt-1 text-xs text-muted-foreground">
                     {current}
-                    {hit && <span className="ml-2 font-semibold text-primary">Alvo atingido!</span>}
+                    {hit && <span className="ml-2 font-semibold text-primary">{event ? "Novo evento!" : "Alvo atingido!"}</span>}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  {hit && eventKey && (
+                    <Button variant="ghost" size="icon" aria-label="Marcar como visto" onClick={() => markSeen.mutate({ id: a.id, key: eventKey })}>
+                      <Check />
+                    </Button>
+                  )}
+                  {eventUrl && (
+                    <Button asChild variant="ghost" size="icon">
+                      <a href={eventUrl} target="_blank" rel="noreferrer" aria-label="Abrir fato relevante">
+                        <ExternalLink />
+                      </a>
+                    </Button>
+                  )}
                   <Switch checked={a.active} onCheckedChange={(v) => toggleAlert.mutate({ id: a.id, active: v })} aria-label="Ativar alerta" />
                   <Button variant="ghost" size="icon" aria-label="Remover alerta" onClick={() => delAlert.mutate(a.id)}>
                     <Trash2 />

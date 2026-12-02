@@ -4,8 +4,9 @@ import { Coins, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { useIncomeSummary } from "@/hooks/use-income";
 import { assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
-import { monthLabel, monthlyDividends } from "@/lib/fii";
+import { monthLabel } from "@/lib/fii";
 import { formatBRL, formatDate, formatPct } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, Stat } from "@/components/app/ui";
@@ -35,7 +36,8 @@ export const Route = createFileRoute("/_authenticated/proventos")({
 function Proventos() {
   const p = usePortfolio();
   const qc = useQueryClient();
-  const months = monthlyDividends(p.divInputs, 12, new Date());
+  const income = useIncomeSummary(p);
+  const months = income.months;
   const holdings = p.positions.map((x) => ({ ticker: x.ticker, quantity: x.quantity }));
 
   const del = useMutation({
@@ -63,18 +65,30 @@ function Proventos() {
       <PageHeader title="Proventos" subtitle="Rendimentos recebidos dos seus fundos" action={<DividendDialog holdings={holdings} trigger={addBtn} />} />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Últimos 12 meses" value={formatBRL(p.totals.income12m)} />
-        <Stat label="Renda mensal estimada" value={formatBRL(p.totals.monthlyIncome)} hint="média dos últimos 3 meses" />
-        <Stat label="Projeção 12 meses" value={formatBRL(p.totals.monthlyIncome * 12)} />
-        <Stat label="Yield on cost" value={formatPct(p.totals.yieldOnCost)} />
+        <Stat label="Últimos 12 meses" value={formatBRL(income.income12m)} />
+        <Stat label="Renda mensal estimada" value={formatBRL(income.monthlyIncome)} hint="média dos últimos 3 meses" />
+        <Stat label="Projeção 12 meses" value={formatBRL(income.monthlyIncome * 12)} />
+        <Stat label="Yield on cost" value={formatPct(income.yieldOnCost)} />
       </section>
 
       <UpcomingDividends portfolio={p} />
 
       <section className="surface p-5">
-        <h2 className="mb-4 text-lg font-semibold">Últimos 12 meses</h2>
+        <h2 className="text-lg font-semibold">Últimos 12 meses</h2>
+        <p className="mb-4 mt-1 text-xs text-muted-foreground">
+          {income.source === "fund"
+            ? "Proventos pagos pelos fundos, multiplicados pela sua posição atual."
+            : "Proventos que você registrou. Importe a carteira da B3 ou registre fundos para usar os valores pagos."}
+        </p>
         <DividendBars data={months} />
       </section>
+
+      {p.dividends.length > 0 && (
+        <section className="surface p-5">
+          <h2 className="text-lg font-semibold">Proventos registrados</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Lançamentos manuais, como os valores que caíram na sua conta.</p>
+        </section>
+      )}
 
       {p.dividends.length === 0 ? (
         <EmptyState

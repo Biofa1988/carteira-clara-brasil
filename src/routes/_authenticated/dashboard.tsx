@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { BellRing, Plus, Wallet } from "lucide-react";
 import { usePortfolio } from "@/hooks/use-portfolio";
-import { useFundIncome } from "@/hooks/use-fund-income";
+import { useIncomeSummary } from "@/hooks/use-income";
+import { useAlertEvents } from "@/hooks/use-ticker-events";
 import { alertsQuery, assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
 import { goalProgress } from "@/lib/fii";
 import { describeAlert, useAlertEvaluator } from "@/hooks/use-alert-eval";
@@ -40,9 +41,9 @@ function Dashboard() {
   const { data: alerts } = useSuspenseQuery(alertsQuery);
   const { totals, positions } = p;
 
-  const evaluate = useAlertEvaluator(p);
+  const evaluate = useAlertEvaluator(p, useAlertEvents(alerts));
   const triggered = alerts.filter((a) => evaluate(a).hit);
-  const income = useFundIncome(positions);
+  const income = useIncomeSummary(p);
 
   const bySegment = Object.values(
     positions.reduce<Record<string, { name: string; value: number }>>((acc, x) => {
@@ -53,7 +54,7 @@ function Dashboard() {
   ).sort((a, b) => b.value - a.value);
 
   const progress = goalProgress(income.monthlyIncome, p.goal);
-  const yieldOnCost = totals.invested > 0 ? income.income12m / totals.invested : 0;
+  const yieldOnCost = income.yieldOnCost;
 
   if (positions.length === 0) {
     return (
@@ -116,8 +117,8 @@ function Dashboard() {
       )}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Renda mensal estimada" value={formatBRL(income.monthlyIncome)} hint="média dos últimos 3 meses pagos" />
-        <Stat label="Proventos 12 meses" value={formatBRL(income.income12m)} hint="pagos pelos fundos" />
+        <Stat label="Renda mensal estimada" value={formatBRL(income.monthlyIncome)} hint={income.source === "fund" ? "média dos últimos 3 meses pagos" : "média dos 3 meses registrados"} />
+        <Stat label="Proventos 12 meses" value={formatBRL(income.income12m)} hint={income.source === "fund" ? "pagos pelos fundos" : "registrados por você"} />
         <Stat label="Yield on cost (12m)" value={formatPct(yieldOnCost)} hint="proventos ÷ investido" />
         <Stat label="Fundos na carteira" value={positions.length} />
       </section>

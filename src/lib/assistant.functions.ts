@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { computePositions, dividendsLast12m, fiiScore, isRadarEligible, scoreLabel, type TxKind } from "./fii";
+import { computePositions, dividendsLast12m, fiiScore, fundDividendsPerShare, isRadarEligible, monthlyFundDividends, projectedMonthlyIncome, round2, scoreLabel, type TxKind } from "./fii";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -13,6 +13,7 @@ const INSTRUCTIONS = `Você é o TrackFii AI, assistente de Fundos Imobiliários
 Responda sempre em português do Brasil, de forma clara e objetiva, usando Markdown simples (listas, negrito, tabelas curtas).
 Use os DADOS fornecidos (carteira do usuário e indicadores de mercado) como fonte principal; diga quando um dado não estiver disponível em vez de inventar.
 Valores em reais (R$). DY e vacância estão em %. Indicadores de mercado vêm do Fundamentus e podem ter atraso de um dia.
+Use renda_estimada como a renda passiva projetada da carteira (média mensal e total de 12 meses) e informe a fonte; proventos_recebidos_12m são apenas os proventos que o usuário lançou manualmente, então não os trate como a renda estimada.
 Score TrackFii (0–100): 40% DY, 25% liquidez, 20% P/VP, 10% cobertura FFO/DY, 5% vacância. Faixas: 90+ Excelente, 80–89 Muito bom, 70–79 Bom, 60–69 Regular, <60 Atenção.
 Você explica e compara, mas não faz recomendação individual de compra ou venda; quando pertinente, lembre em uma frase curta que não é recomendação de investimento.`;
 
@@ -45,6 +46,27 @@ export const askAssistant = createServerFn({ method: "POST" })
     ).filter((p) => p.quantity > 0);
     const divs = (divRes.data ?? []).map((d) => ({ ticker: d.ticker, amount: Number(d.amount), pay_date: d.pay_date }));
     const today = new Date();
+
+    // Same income source as Resumo/Carteira: the funds' public payment history applied to the current
+    // position, with the registered dividends as fallback for accounts without history yet.
+    const portfolioTickers = positions.map((p) => p.ticker);
+    let fundDivs: { ticker: string; payDate: string | null; value: number }[] = [];
+    if (portfolioTickers.length > 0) {
+      try {
+        const { fetchFundDividends } = await import("./market.server");
+        const rows = await fetchFundDividends(portfolioTickers);
+        fundDivs = rows.flatMap((r) => r.events.map((e) => ({ ticker: r.ticker, payDate: e.payDate, value: e.value })));
+      } catch (e) {
+        console.error("Assistant: fund dividend history failed", e);
+      }
+    }
+    const fundMonths = monthlyFundDividends(fundDivs, positions, 12, today);
+    const fromFund = fundDivs.length > 0;
+    const completeMonths = fundMonths.slice(-4, -1);
+    const monthlyIncome = fromFund
+      ? round2(completeMonths.reduce((s, m) => s + m.total, 0) / 3)
+      : projectedMonthlyIncome(divs, today);
+    const income12m = fromFund ? round2(fundMonths.reduce((s, m) => s + m.total, 0)) : dividendsLast12m(divs, today);
 
     const mentioned = Array.from(
       new Set(data.messages.flatMap((m) => m.content.toUpperCase().match(/\b[A-Z]{4}\d{2}\b/g) ?? [])),
@@ -81,6 +103,7 @@ export const askAssistant = createServerFn({ method: "POST" })
     const carteira = positions.map((p) => {
       const m = relevant.find((r) => r.ticker === p.ticker);
       const price = m?.cotacao ?? p.avgPrice;
+      const perShare12m = fromFund ? fundDividendsPerShare(p.ticker, fundDivs, 12, today) : null;
       return {
         ticker: p.ticker,
         cotas: p.quantity,
@@ -89,11 +112,17 @@ export const askAssistant = createServerFn({ method: "POST" })
         valor_atual_aprox: round(price * p.quantity),
         segmento_usuario: segmentOf.get(p.ticker) ?? null,
         proventos_recebidos_12m: dividendsLast12m(divs.filter((d) => d.ticker === p.ticker), today),
+        proventos_pagos_pelo_fundo_12m: perShare12m == null ? null : round(perShare12m * p.quantity),
       };
     });
 
     const dados = {
       data_hoje: today.toISOString().slice(0, 10),
+      renda_estimada: {
+        fonte: fromFund ? "proventos pagos pelos fundos" : "proventos registrados pelo usuário",
+        media_mensal_3m: monthlyIncome,
+        total_12m: income12m,
+      },
       carteira,
       proventos_recebidos_12m_total: dividendsLast12m(divs, today),
       ultimos_proventos: divs.sort((a, b) => b.pay_date.localeCompare(a.pay_date)).slice(0, 24),

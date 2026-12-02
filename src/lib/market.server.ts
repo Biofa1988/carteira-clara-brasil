@@ -1,6 +1,6 @@
 // Server-only helpers: load with `await import("./market.server")` inside server function handlers.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { decodeLatin1, parseMarketTable, type MarketRow } from "./fundamentus";
+import { decodeLatin1, parseDividends, parseMarketTable, type DividendEvent, type MarketRow } from "./fundamentus";
 
 export const FUNDAMENTUS = "https://www.fundamentus.com.br";
 export const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; TrackFii/1.0)", Accept: "text/html,application/json" };
@@ -9,6 +9,30 @@ export async function fetchLatin1(url: string): Promise<string> {
   const res = await fetch(url, { headers: HEADERS });
   if (!res.ok) throw new Error(`${url} → ${res.status}`);
   return decodeLatin1(new Uint8Array(await res.arrayBuffer()));
+}
+
+const dividendCache = new Map<string, { at: number; events: DividendEvent[] }>();
+const DIVIDEND_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * Public dividend history per fund (Fundamentus), cached for 30 minutes.
+ * Shared by the "proventos a receber" query and the assistant's income estimate, so both read the
+ * same source the Carteira/Resumo screens use.
+ */
+export async function fetchFundDividends(tickers: string[]): Promise<{ ticker: string; events: DividendEvent[] }[]> {
+  const now = Date.now();
+  const results = await Promise.allSettled(
+    tickers.map(async (t) => {
+      const hit = dividendCache.get(t);
+      if (hit && now - hit.at < DIVIDEND_TTL_MS) return { ticker: t, events: hit.events };
+      const events = parseDividends(await fetchLatin1(`${FUNDAMENTUS}/fii_proventos.php?papel=${t}&tipo=2`)).slice(0, 24);
+      dividendCache.set(t, { at: now, events });
+      return { ticker: t, events };
+    }),
+  );
+  const failed = results.filter((r) => r.status === "rejected").length;
+  if (failed > 0) console.error("dividend fetch failed for", failed, "of", tickers.length, "tickers");
+  return results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
 }
 
 /** Records a data refresh outcome for the admin panel. Never throws. */
