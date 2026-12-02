@@ -5,6 +5,7 @@ import {
   computePositions,
   dividendYieldOnPrice,
   estimatedUpcomingDividends,
+  fundDividendsPerShare,
   goalProgress,
   isAlertTriggered,
   monthlyFundDividends,
@@ -195,6 +196,29 @@ describe("monthlyFundDividends", () => {
       new Date(2026, 10, 30),
     );
     expect(months.find((m) => m.month === "2026-11")!.total).toBe(0.3);
+  });
+});
+
+describe("fundDividendsPerShare", () => {
+  it("sums the fund's last 12 months of payments per share", () => {
+    expect(
+      fundDividendsPerShare(
+        "HGLG11",
+        [
+          { ticker: "HGLG11", payDate: "2026-11-14", value: 1.1 },
+          { ticker: "hglg11", payDate: "2026-10-15", value: 1 },
+          { ticker: "MXRF11", payDate: "2026-10-15", value: 5 }, // other fund, ignored
+          { ticker: "HGLG11", payDate: "2025-11-15", value: 9 }, // older than 12 months
+          { ticker: "HGLG11", payDate: null, value: 9 }, // no payment date
+        ],
+        12,
+        new Date(2026, 10, 30),
+      ),
+    ).toBe(2.1);
+  });
+
+  it("returns zero when the fund has no payment in the window", () => {
+    expect(fundDividendsPerShare("HGLG11", [], 12, new Date(2026, 10, 30))).toBe(0);
   });
 });
 

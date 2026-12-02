@@ -226,12 +226,23 @@ function Carteira() {
           ) : (
             <>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">Preço teto calculado com os proventos dos últimos 12 meses por cota.</p>
+                <p className="text-xs text-muted-foreground">
+                  Preço teto com os proventos dos últimos 12 meses por cota. Os proventos vêm dos pagamentos do fundo;
+                  sem histórico, usamos os que você registrou.
+                </p>
                 <TargetYieldControl />
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {p.positions.map((x) => {
-                  const dividendPerShare = x.quantity > 0 ? x.dividends12m / x.quantity : 0;
+                  // The fund's public payments drive both numbers; registered dividends are the fallback when
+                  // the fund has no history yet.
+                  const dividendPerShare =
+                    x.fundDividendPerShare12m > 0
+                      ? x.fundDividendPerShare12m
+                      : x.quantity > 0
+                        ? x.dividends12m / x.quantity
+                        : 0;
+                  const income12m = x.fundDividends12m > 0 ? x.fundDividends12m : x.dividends12m;
                   const ceiling = priceCeiling(dividendPerShare, targetYield);
                   const status = ceilingStatus(x.price, ceiling);
                   return (
@@ -279,8 +290,14 @@ function Carteira() {
                       </dl>
                       <div className="mt-4 flex items-end justify-between gap-3 border-t border-border pt-3">
                         <div className="text-xs text-muted-foreground">
-                          <p>
-                            Proventos 12m: <span className="num font-medium text-gain">{formatBRL(x.dividends12m)}</span>
+                          <p
+                            title={
+                              x.fundDividends12m > 0
+                                ? "Pagos pelo fundo nos últimos 12 meses, com a quantidade atual da carteira"
+                                : "Proventos que você registrou"
+                            }
+                          >
+                            Proventos 12m: <span className="num font-medium text-gain">{formatBRL(income12m)}</span>
                           </p>
                           <p className="mt-0.5" title="Valorização da cota + proventos recebidos">
                             Retorno total:{" "}

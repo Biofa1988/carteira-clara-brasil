@@ -7,6 +7,7 @@ import { alertsQuery, assetsQuery, dividendsQuery, settingsQuery, transactionsQu
 import {
   computePositions,
   dividendsLast12m,
+  fundDividendsPerShare,
   isB3Open,
   normalizeSegment,
   normalizeTicker,
@@ -16,6 +17,7 @@ import {
   totalReturn,
   type TxKind,
 } from "@/lib/fii";
+import { useDividendHistory } from "./use-dividend-history";
 
 export type PriceSource = "live" | "delayed" | "manual" | "cost";
 
@@ -34,6 +36,10 @@ export interface EnrichedPosition {
   gainPct: number;
   dividends12m: number;
   dividendsTotal: number;
+  /** Dividends per share the fund paid in the last 12 months (public history), for the price ceiling. */
+  fundDividendPerShare12m: number;
+  /** Those dividends applied to the current position, so the card follows the fund, not only what was registered. */
+  fundDividends12m: number;
   totalGain: number;
   totalGainPct: number;
   manualPrice: number | null;
@@ -99,7 +105,11 @@ export function usePortfolio() {
     [basePositions, alerts],
   );
   const quotesQuery = useQuotes(tickers);
-  const quotes = quotesQuery.data?.quotes ?? {};
+  const quotes = useMemo(() => quotesQuery.data?.quotes ?? {}, [quotesQuery.data]);
+  // Funds' public payment history (shared 30 min query with "proventos a receber"): keeps the 12m income
+  // alive even when the positions came from a B3 import and no dividend was registered manually.
+  const positionTickers = useMemo(() => basePositions.map((p) => p.ticker), [basePositions]);
+  const fundHistory = useDividendHistory(positionTickers);
   /** Newest timestamp published by the feed (not the moment we asked), so the header does not overstate freshness. */
   const quotesUpdatedAt = useMemo(() => {
     const times = Object.values(quotes)
@@ -131,6 +141,7 @@ export function usePortfolio() {
       const gain = marketValue - p.invested;
       const tickerDivs = divInputs.filter((d) => normalizeTicker(d.ticker) === p.ticker);
       const dividendsTotal = round2(tickerDivs.reduce((s, d) => s + d.amount, 0));
+      const fundDividendPerShare12m = fundDividendsPerShare(p.ticker, fundHistory.items, 12, today);
       const total = totalReturn(marketValue, dividendsTotal, p.invested);
       return {
         ticker: p.ticker,
@@ -147,6 +158,8 @@ export function usePortfolio() {
         gainPct: p.invested > 0 ? gain / p.invested : 0,
         dividends12m: dividendsLast12m(tickerDivs, today),
         dividendsTotal,
+        fundDividendPerShare12m,
+        fundDividends12m: round2(fundDividendPerShare12m * p.quantity),
         totalGain: total.gain,
         totalGainPct: total.pct,
         manualPrice: manual,

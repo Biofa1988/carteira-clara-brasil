@@ -239,6 +239,21 @@ export function monthlyFundDividends(
   return keys.map((k) => ({ month: k, label: monthLabel(k), total: round2(totals.get(k) ?? 0) }));
 }
 
+/**
+ * Dividends per share (R$) that the fund paid in the last `months` calendar months, from its public
+ * history. Independent of the position, so it also feeds the price ceiling.
+ */
+export function fundDividendsPerShare(
+  ticker: string,
+  divs: FundDividendInput[],
+  months: number,
+  today: Date,
+): number {
+  const t = normalizeTicker(ticker);
+  const rows = divs.filter((d) => normalizeTicker(d.ticker) === t);
+  return round2(monthlyFundDividends(rows, [{ ticker: t, quantity: 1 }], months, today).reduce((s, m) => s + m.total, 0));
+}
+
 /** Dividend yield (%) that the last 12 months of dividends represent at a price. */
 export function dividendYieldOnPrice(dividendPerShare12m: number, price: number): number | null {
   if (!(price > 0) || !(dividendPerShare12m > 0)) return null;
