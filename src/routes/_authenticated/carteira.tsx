@@ -189,7 +189,7 @@ function Carteira() {
       <QuotesStatus
         hasPositions={p.positions.length > 0}
         marketOpen={p.quotesState.marketOpen}
-        configured={p.quotesState.configured}
+        warning={p.quotesState.warning}
         loading={p.quotesState.loading}
         errors={p.quotesState.errors}
         updatedAt={p.quotesState.updatedAt}

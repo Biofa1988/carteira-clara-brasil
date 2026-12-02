@@ -110,7 +110,7 @@ export const getAdminOverview = createServerFn({ method: "POST" })
         alerts: alertsRes.data?.length ?? 0,
       },
       market: { funds: marketRes.count ?? 0, updatedAt: marketRes.data?.[0]?.updated_at ?? null },
-      quotesConfigured: Boolean(process.env["BRAPI_TOKEN"]),
+      quotesConfigured: Boolean(process.env["BRAPI_TOKEN"] ?? process.env["BRAPI_API_KEY"]),
       logs: logsRes.data ?? [],
     };
   });

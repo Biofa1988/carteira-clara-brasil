@@ -94,7 +94,17 @@ function FiiPage() {
               {change >= 0 ? "▲" : "▼"} {formatPctValue(Math.abs(change))} hoje
             </span>
           )}
-          <span className="text-xs text-muted-foreground">{live ? "B3 · cotação ao vivo" : d.lastQuoteDate ? `Fechamento de ${formatDate(d.lastQuoteDate)}` : ""}</span>
+          <span className="text-xs text-muted-foreground">
+            {live
+              ? live.source === "close" || live.stale
+                ? live.updatedAt
+                  ? `Última cotação de ${formatDate(live.updatedAt)}`
+                  : "Última cotação disponível"
+                : "B3 · cotação ao vivo"
+              : d.lastQuoteDate
+                ? `Fechamento de ${formatDate(d.lastQuoteDate)}`
+                : ""}
+          </span>
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
           <TransactionDialog existingTickers={[ticker]} defaultTicker={ticker} trigger={<Button variant="hero"><Plus /> Adicionar à carteira</Button>} />
@@ -159,7 +169,7 @@ function FiiPage() {
         )}
       </section>
 
-      <p className="text-xs text-muted-foreground">Indicadores: Fundamentus · Documentos: B3 Fundos.NET · Cotação: brapi (B3). Não é recomendação de investimento.</p>
+      <p className="text-xs text-muted-foreground">Indicadores: Fundamentus · Documentos: B3 Fundos.NET · Cotação: Yahoo Finance e brapi (B3). Não é recomendação de investimento.</p>
     </div>
   );
 }

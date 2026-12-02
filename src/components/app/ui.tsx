@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { RefreshCw, PlugZap } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PriceSource } from "@/hooks/use-portfolio";
 
@@ -39,6 +39,7 @@ export function EmptyState({ icon, title, text, action }: { icon: ReactNode; tit
 export function PriceBadge({ source }: { source: PriceSource }) {
   const map = {
     live: { label: "ao vivo", cls: "bg-gain/15 text-gain" },
+    delayed: { label: "atrasado", cls: "bg-warning/15 text-warning" },
     manual: { label: "manual", cls: "bg-warning/15 text-warning" },
     cost: { label: "preço médio", cls: "bg-muted text-muted-foreground" },
   } as const;
@@ -47,9 +48,9 @@ export function PriceBadge({ source }: { source: PriceSource }) {
 }
 
 export function QuotesStatus({
-  configured,
   loading,
   errors,
+  warning,
   updatedAt,
   onRefresh,
   hasPositions,
@@ -58,25 +59,14 @@ export function QuotesStatus({
 }: {
   className?: string;
   marketOpen: boolean;
-  configured: boolean | null;
   loading: boolean;
   errors: string[];
+  warning: string | null;
   updatedAt: number;
   onRefresh: () => void;
   hasPositions: boolean;
 }) {
   if (!hasPositions) return null;
-  if (configured === false) {
-    return (
-      <div className={`${className} flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm`}>
-        <PlugZap className="mt-0.5 size-4 shrink-0 text-warning" />
-        <p>
-          Cotações automáticas ainda não conectadas. Enquanto isso, usamos o preço manual que você definir na carteira
-          (ou o preço médio).
-        </p>
-      </div>
-    );
-  }
   return (
     <div className={`${className} flex items-center justify-between gap-3 text-xs text-muted-foreground`}>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -87,8 +77,9 @@ export function QuotesStatus({
         {loading
           ? "Atualizando cotações…"
           : updatedAt
-            ? `Atualizado às ${new Date(updatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}${marketOpen ? " · a cada minuto" : ""}`
+            ? `Atualizado às ${new Date(updatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
             : ""}
+        {warning && !loading && <span className="text-warning">· {warning}</span>}
         {errors.length > 0 && !loading && ` · sem cotação para ${errors.map((e) => e.split(":")[0]).join(", ")}`}
       </span>
       <Button variant="ghost" size="sm" onClick={onRefresh} disabled={loading}>

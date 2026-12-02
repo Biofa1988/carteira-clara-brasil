@@ -98,7 +98,7 @@ function Dashboard() {
         hasPositions
         className=""
         marketOpen={p.quotesState.marketOpen}
-        configured={p.quotesState.configured}
+        warning={p.quotesState.warning}
         loading={p.quotesState.loading}
         errors={p.quotesState.errors}
         updatedAt={p.quotesState.updatedAt}

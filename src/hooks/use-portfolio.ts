@@ -17,7 +17,7 @@ import {
   type TxKind,
 } from "@/lib/fii";
 
-export type PriceSource = "live" | "manual" | "cost";
+export type PriceSource = "live" | "delayed" | "manual" | "cost";
 
 export interface EnrichedPosition {
   ticker: string;
@@ -47,10 +47,16 @@ export function useQuotes(tickers: string[]) {
     queryKey: ["quotes", key],
     queryFn: async () => {
       const fresh = await fetchQuotes({ data: { tickers } });
-      // Keep the last known price for a ticker whose refresh failed, so it doesn't flip back to manual/average price.
+      // Keep the last known price for a ticker whose refresh failed, so it doesn't flip back to manual/average price,
+      // but mark it stale so the badge stops saying the price is current.
       const prev = qc.getQueryData<QuotesResult>(["quotes", key]);
-      const quotes = { ...(prev?.quotes ?? {}), ...fresh.quotes };
-      return { ...fresh, quotes, errors: fresh.errors.filter((e) => !quotes[e.split(":")[0] ?? ""]) };
+      const quotes: QuotesResult["quotes"] = { ...(prev?.quotes ?? {}) };
+      for (const [ticker, quote] of Object.entries(fresh.quotes)) quotes[ticker] = quote;
+      const failed = new Set(fresh.errors.map((e) => e.split(":")[0] ?? ""));
+      for (const [ticker, quote] of Object.entries(prev?.quotes ?? {})) {
+        if (failed.has(ticker) && !fresh.quotes[ticker]) quotes[ticker] = { ...quote, stale: true };
+      }
+      return { ...fresh, quotes };
     },
     enabled: tickers.length > 0,
     staleTime: 30 * 1000,
@@ -94,6 +100,13 @@ export function usePortfolio() {
   );
   const quotesQuery = useQuotes(tickers);
   const quotes = quotesQuery.data?.quotes ?? {};
+  /** Newest timestamp published by the feed (not the moment we asked), so the header does not overstate freshness. */
+  const quotesUpdatedAt = useMemo(() => {
+    const times = Object.values(quotes)
+      .map((q) => (q.updatedAt ? Date.parse(q.updatedAt) : 0))
+      .filter((t) => t > 0);
+    return times.length > 0 ? Math.max(...times) : quotesQuery.dataUpdatedAt;
+  }, [quotes, quotesQuery.dataUpdatedAt]);
 
   const today = new Date();
   const divInputs = useMemo(
@@ -106,7 +119,13 @@ export function usePortfolio() {
       const asset = assets.find((a) => a.ticker === p.ticker);
       const q = quotes[p.ticker];
       const manual = asset?.manual_price != null ? Number(asset.manual_price) : null;
-      const priceSource: PriceSource = q ? "live" : manual != null ? "manual" : "cost";
+      const priceSource: PriceSource = q
+        ? q.source === "close" || q.stale
+          ? "delayed"
+          : "live"
+        : manual != null
+          ? "manual"
+          : "cost";
       const price = q ? q.price : manual != null ? manual : p.avgPrice;
       const marketValue = price * p.quantity;
       const gain = marketValue - p.invested;
@@ -154,8 +173,9 @@ export function usePortfolio() {
       loading: quotesQuery.isFetching,
       marketOpen: isB3Open(new Date()),
       configured: quotesQuery.data?.configured ?? null,
+      warning: quotesQuery.data?.warning ?? null,
       errors: quotesQuery.data?.errors ?? [],
-      updatedAt: quotesQuery.dataUpdatedAt,
+      updatedAt: quotesUpdatedAt,
       refetch: quotesQuery.refetch,
     },
     totals: {
