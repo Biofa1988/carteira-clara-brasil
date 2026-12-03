@@ -23,6 +23,7 @@ export type Database = {
           ticker: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -50,6 +51,7 @@ export type Database = {
           ticker: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -83,6 +85,7 @@ export type Database = {
           updated_at: string
           vacancy: number | null
         }
+        ComputedFields: never
         Insert: {
           cap_rate?: number | null
           dy_12m?: number | null
@@ -126,6 +129,7 @@ export type Database = {
           ticker: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -161,6 +165,7 @@ export type Database = {
           rows: number | null
           source: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -191,6 +196,7 @@ export type Database = {
           trade_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fees?: number
@@ -222,6 +228,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -242,6 +249,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           monthly_income_goal?: number
           updated_at?: string
