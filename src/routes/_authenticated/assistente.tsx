@@ -17,20 +17,28 @@ export const Route = createFileRoute("/_authenticated/assistente")({
   head: () => ({
     meta: [
       { title: "TrackFii AI — assistente de FIIs" },
-      { name: "description", content: "Pergunte sobre sua carteira, compare FIIs e entenda indicadores com o assistente TrackFii AI." },
+      {
+        name: "description",
+        content:
+          "Pergunte sobre sua carteira, compare FIIs e entenda indicadores com o assistente TrackFii AI.",
+      },
       { property: "og:title", content: "TrackFii AI — assistente de FIIs" },
-      { property: "og:description", content: "Pergunte sobre sua carteira, compare FIIs e entenda indicadores com o assistente TrackFii AI." },
+      {
+        property: "og:description",
+        content:
+          "Pergunte sobre sua carteira, compare FIIs e entenda indicadores com o assistente TrackFii AI.",
+      },
     ],
   }),
   component: Assistente,
 });
 
 const SUGGESTIONS = [
-  "Quais FIIs da minha carteira têm DY acima de 10%?",
+  "Faça um diagnóstico mensal da minha carteira",
   "Minha carteira está concentrada em algum segmento?",
-  "Compare HGLG11 e XPLG11",
-  "Qual meu rendimento esperado para o próximo mês?",
-  "O que é P/VP e por que importa?",
+  "Como evoluíram meus dividendos nos últimos 12 meses?",
+  "Compare HGLG11 e XPLG11 pelos indicadores disponíveis",
+  "Quais variações relevantes devo observar nos FIIs da minha carteira?",
 ];
 
 function Assistente() {
@@ -68,17 +76,55 @@ function Assistente() {
     <div className="flex min-h-[calc(100vh-10rem)] flex-col">
       <PageHeader
         title="TrackFii AI"
-        subtitle="Seu assistente para FIIs, com acesso à sua carteira"
-        action={messages.length > 0 ? <Button variant="ghost" size="sm" onClick={() => { setMessages([]); setError(null); }}><RotateCcw /> Nova conversa</Button> : undefined}
+        subtitle="Analista inteligente da sua carteira, com dados reais, fontes e limitações"
+        action={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={() =>
+                submit(
+                  "Faça um diagnóstico mensal da minha carteira: resumo, concentração por segmento, evolução dos dividendos e variações relevantes, com fontes e limitações.",
+                )
+              }
+              disabled={send.isPending}
+            >
+              <Sparkles className="size-4" /> Diagnóstico mensal
+            </Button>
+            {messages.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setMessages([]);
+                  setError(null);
+                }}
+              >
+                <RotateCcw /> Nova conversa
+              </Button>
+            )}
+          </div>
+        }
       />
 
       <div className="flex-1 space-y-4">
         {messages.length === 0 && (
           <div className="surface-highlight p-5">
-            <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-5 text-primary" /> Pergunte o que quiser sobre FIIs</p>
+            <p className="flex items-center gap-2 font-semibold">
+              <Sparkles className="size-5 text-primary" /> Analise sua carteira com dados reais
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Posso consultar sua carteira autenticada, identificar concentração por segmento,
+              analisar evolução de dividendos, comparar FIIs e apontar variações relevantes. Sempre
+              informo fontes, datas e limitações — sem inventar cotações ou indicadores.
+            </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (
-                <button key={s} onClick={() => submit(s)} className="rounded-full border border-border bg-background/40 px-3 py-1.5 text-left text-xs hover:border-primary hover:text-primary">
+                <button
+                  key={s}
+                  onClick={() => submit(s)}
+                  className="rounded-full border border-border bg-background/40 px-3 py-1.5 text-left text-xs hover:border-primary hover:text-primary"
+                >
                   {s}
                 </button>
               ))}
@@ -87,24 +133,35 @@ function Assistente() {
         )}
         {messages.map((m, i) =>
           m.role === "user" ? (
-            <div key={i} className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground">{m.content}</div>
+            <div
+              key={i}
+              className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground"
+            >
+              {m.content}
+            </div>
           ) : (
-            <div key={i} className="surface max-w-full p-4 text-sm leading-relaxed [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_strong]:text-foreground [&_table]:my-2 [&_table]:w-full [&_td]:border-t [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_ul]:list-disc [&_ul]:pl-5 overflow-x-auto">
+            <div
+              key={i}
+              className="surface max-w-full p-4 text-sm leading-relaxed [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_strong]:text-foreground [&_table]:my-2 [&_table]:w-full [&_td]:border-t [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_ul]:list-disc [&_ul]:pl-5 overflow-x-auto"
+            >
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
             </div>
           ),
         )}
         {send.isPending && (
           <div className="surface inline-flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Sparkles className="size-4 animate-pulse text-primary" /> Analisando sua carteira e o mercado…
+            <Sparkles className="size-4 animate-pulse text-primary" /> Analisando sua carteira e o
+            mercado…
           </div>
         )}
-        {error && <p className="rounded-xl border border-loss/30 bg-loss/10 p-3 text-sm">{error}</p>}
-        <div ref={endRef} />
+        {error && (
+          <p className="rounded-xl border border-loss/30 bg-loss/10 p-3 text-sm">{error}</p>
+        )}
+        <div ref={endRef} className="scroll-mb-36 md:scroll-mb-24" />
       </div>
 
       <form
-        className="sticky bottom-20 mt-4 flex items-end gap-2 rounded-2xl border border-border bg-background/95 p-2 backdrop-blur md:bottom-4"
+        className="sticky bottom-20 mt-4 flex items-end gap-2 rounded-2xl border border-border bg-background/95 p-2 backdrop-blur lg:bottom-4"
         onSubmit={(e) => {
           e.preventDefault();
           submit(input);
@@ -124,11 +181,21 @@ function Assistente() {
             }
           }}
         />
-        <Button type="submit" variant="hero" size="icon" aria-label="Enviar" disabled={send.isPending || !input.trim()}>
+        <Button
+          type="submit"
+          variant="hero"
+          size="icon"
+          aria-label="Enviar"
+          disabled={send.isPending || !input.trim()}
+        >
           <Send />
         </Button>
       </form>
-      <p className="mt-2 text-center text-[11px] text-muted-foreground">Respostas geradas por IA podem conter erros. Não é recomendação de investimento.</p>
+      <p className="mt-2 text-center text-[11px] text-muted-foreground">
+        O assistente usa apenas dados da sua carteira autenticada e indicadores disponíveis no
+        TrackFii. Informa fontes, datas e limitações. Não é recomendação de investimento e não
+        inventa dados financeiros.
+      </p>
     </div>
   );
 }

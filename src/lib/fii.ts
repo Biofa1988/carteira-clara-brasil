@@ -173,7 +173,20 @@ function monthKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-const MONTHS_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MONTHS_PT = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+];
 
 export function monthLabel(key: string): string {
   const [y = "", m = "1"] = key.split("-");
@@ -227,7 +240,9 @@ export function monthlyFundDividends(
     keys.push(monthKey(new Date(today.getFullYear(), today.getMonth() - i, 1)));
   }
   const totals = new Map(keys.map((k) => [k, 0]));
-  const quantities = new Map(holdings.map((h) => [normalizeTicker(h.ticker), Number(h.quantity) || 0]));
+  const quantities = new Map(
+    holdings.map((h) => [normalizeTicker(h.ticker), Number(h.quantity) || 0]),
+  );
   for (const d of divs) {
     if (!d.payDate || !(Number(d.value) > 0)) continue;
     const key = d.payDate.slice(0, 7);
@@ -251,7 +266,12 @@ export function fundDividendsPerShare(
 ): number {
   const t = normalizeTicker(ticker);
   const rows = divs.filter((d) => normalizeTicker(d.ticker) === t);
-  return round2(monthlyFundDividends(rows, [{ ticker: t, quantity: 1 }], months, today).reduce((s, m) => s + m.total, 0));
+  return round2(
+    monthlyFundDividends(rows, [{ ticker: t, quantity: 1 }], months, today).reduce(
+      (s, m) => s + m.total,
+      0,
+    ),
+  );
 }
 
 /** Dividend yield (%) that the last 12 months of dividends represent at a price. */
@@ -264,8 +284,12 @@ export function dividendYieldOnPrice(dividendPerShare12m: number, price: number)
  * Maximum price to pay for a fund to yield at least `targetYieldPct` a year,
  * using the dividends per share of the last 12 months. E.g. R$ 12/year at 8% → R$ 150.
  */
-export function priceCeiling(dividendPerShare12m: number | null | undefined, targetYieldPct: number): number | null {
-  if (dividendPerShare12m == null || !(dividendPerShare12m > 0) || !(targetYieldPct > 0)) return null;
+export function priceCeiling(
+  dividendPerShare12m: number | null | undefined,
+  targetYieldPct: number,
+): number | null {
+  if (dividendPerShare12m == null || !(dividendPerShare12m > 0) || !(targetYieldPct > 0))
+    return null;
   return round2(dividendPerShare12m / (targetYieldPct / 100));
 }
 
@@ -275,7 +299,11 @@ export type CeilingStatus = "barato" | "justo" | "caro";
  * Compares a price with the ceiling: at or below it the fund pays the target yield ("barato"),
  * up to 10% above it is close enough ("justo"), above that it is "caro".
  */
-export function ceilingStatus(price: number | null | undefined, ceiling: number | null | undefined, tolerance = 0.1): CeilingStatus | null {
+export function ceilingStatus(
+  price: number | null | undefined,
+  ceiling: number | null | undefined,
+  tolerance = 0.1,
+): CeilingStatus | null {
   if (price == null || ceiling == null || !(price > 0) || !(ceiling > 0)) return null;
   if (price <= ceiling) return "barato";
   if (price <= ceiling * (1 + tolerance)) return "justo";
@@ -288,7 +316,11 @@ export interface TotalReturn {
 }
 
 /** Money result including dividends already received (not just the price change). */
-export function totalReturn(marketValue: number, dividendsReceived: number, invested: number): TotalReturn {
+export function totalReturn(
+  marketValue: number,
+  dividendsReceived: number,
+  invested: number,
+): TotalReturn {
   const gain = round2(marketValue + dividendsReceived - invested);
   return { gain, pct: invested > 0 ? gain / invested : 0 };
 }
@@ -441,14 +473,22 @@ export function goalProgress(monthlyIncome: number, goal: number): number {
 }
 
 /** Capital still needed to reach the goal at the portfolio's current monthly yield. */
-export function capitalNeededForGoal(goal: number, monthlyIncome: number, patrimony: number): number | null {
+export function capitalNeededForGoal(
+  goal: number,
+  monthlyIncome: number,
+  patrimony: number,
+): number | null {
   if (monthlyIncome <= 0 || patrimony <= 0) return null;
   const monthlyYield = monthlyIncome / patrimony;
   const needed = goal / monthlyYield - patrimony;
   return round2(Math.max(0, needed));
 }
 
-export function isAlertTriggered(direction: "above" | "below", target: number, price: number | null | undefined): boolean {
+export function isAlertTriggered(
+  direction: "above" | "below",
+  target: number,
+  price: number | null | undefined,
+): boolean {
   if (price == null || !Number.isFinite(price)) return false;
   return direction === "below" ? price <= target : price >= target;
 }
@@ -474,33 +514,618 @@ export function quoteRefreshMs(now: Date): number {
 // ---------- Radar score ----------
 
 export interface ScoreInput {
-  dy: number | null; // % 12 months
-  liquidity: number | null; // R$ per day
-  pvp: number | null;
-  ffoYield: number | null; // %
-  vacancy: number | null; // %
+  dy?: number | null; // % 12 months
+  liquidity?: number | null; // R$ per day
+  pvp?: number | null;
+  ffoYield?: number | null; // %
+  vacancy?: number | null; // %
+  properties?: number | null; // number of physical assets
+  capRate?: number | null; // %
+  marketValue?: number | null; // R$
+  leverage?: number | null; // liabilities / assets (0-1+), when available
+  dividendConsistency?: number | null; // 0-1, when available
+  assetQuality?: number | null; // 0-1, when available
 }
 
-/** Weights of the TrackFii score. "coverage" (FFO yield ÷ DY) stands in for dividend growth, which free data sources don't provide. */
-export const SCORE_WEIGHTS = { dy: 40, liquidity: 25, pvp: 20, coverage: 10, vacancy: 5 } as const;
+export type ScoreIndicatorKey =
+  | "valuation"
+  | "income"
+  | "vacancy"
+  | "liquidity"
+  | "diversification"
+  | "assetQuality"
+  | "debtRisk";
+
+export type ScoreDataStatus = "ok" | "missing" | "partial";
+
+export interface ScoreWeightConfig {
+  valuation: number;
+  income: number;
+  vacancy: number;
+  liquidity: number;
+  diversification: number;
+  assetQuality: number;
+  debtRisk: number;
+}
+
+export interface ScoreIndicatorResult {
+  key: ScoreIndicatorKey;
+  label: string;
+  weight: number;
+  score: number | null; // 0-100 for the indicator, null when missing
+  contribution: number; // weighted points actually contributed
+  status: ScoreDataStatus;
+  source: string;
+  justification: string;
+  positives: string[];
+  negatives: string[];
+  missing: string[];
+  metrics: Record<string, number | string | null>;
+}
+
+export interface RadarScoreResult {
+  score: number; // 0-100
+  label: ScoreLabel;
+  coverage: number; // 0-1, weight share with data
+  indicators: ScoreIndicatorResult[];
+  positives: string[];
+  negatives: string[];
+  missing: string[];
+}
+
+export const DEFAULT_SCORE_WEIGHTS: ScoreWeightConfig = {
+  valuation: 15,
+  income: 25,
+  vacancy: 10,
+  liquidity: 15,
+  diversification: 10,
+  assetQuality: 15,
+  debtRisk: 10,
+};
+
+export const SCORE_INDICATOR_META: Record<
+  ScoreIndicatorKey,
+  { label: string; source: string; defaultWeight: number }
+> = {
+  valuation: {
+    label: "Valuation (P/VP)",
+    source: "Fundamentus (indicadores diários)",
+    defaultWeight: 15,
+  },
+  income: {
+    label: "Dividend Yield e consistência",
+    source: "Fundamentus (DY 12m, FFO Yield, histórico de proventos quando disponível)",
+    defaultWeight: 25,
+  },
+  vacancy: {
+    label: "Vacância",
+    source: "Fundamentus (vacância física / quantidade de imóveis)",
+    defaultWeight: 10,
+  },
+  liquidity: {
+    label: "Liquidez",
+    source: "Fundamentus (liquidez média diária)",
+    defaultWeight: 15,
+  },
+  diversification: {
+    label: "Diversificação",
+    source: "Fundamentus (quantidade de imóveis, segmento e valor de mercado quando disponível)",
+    defaultWeight: 10,
+  },
+  assetQuality: {
+    label: "Qualidade dos ativos",
+    source:
+      "Fundamentus (imóveis, cap rate, segmento e consistência operacional quando disponível)",
+    defaultWeight: 15,
+  },
+  debtRisk: {
+    label: "Endividamento e riscos",
+    source: "Fundamentus (ativos/passivos quando disponíveis; sem dado, não é inferido)",
+    defaultWeight: 10,
+  },
+};
+
+/** @deprecated Use DEFAULT_SCORE_WEIGHTS. Kept for compatibility. */
+export const SCORE_WEIGHTS = {
+  dy: 40,
+  liquidity: 25,
+  pvp: 20,
+  coverage: 10,
+  vacancy: 5,
+} as const;
+
+/** Legacy factor keys kept for compatibility with existing UI/tests. */
+export interface LegacyScoreFactors {
+  dy: number;
+  liquidity: number;
+  pvp: number;
+  coverage: number;
+  vacancy: number;
+}
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
-/** Each factor 0–1: DY 4%→0 … 12%→1; liquidity R$100k→0 … R$5M→1 (log); P/VP 1.20→0 … 0.80→1; coverage 0.6→0 … 1.0→1; vacancy 20%→0 … 0%→1. */
-export function scoreFactors(f: ScoreInput) {
-  const dy = f.dy != null && f.dy > 0 ? clamp01((f.dy - 4) / 8) : 0;
-  const liquidity = f.liquidity != null && f.liquidity > 0 ? clamp01((Math.log10(f.liquidity) - 5) / (Math.log10(5_000_000) - 5)) : 0;
-  const pvp = f.pvp != null && f.pvp > 0 ? clamp01((1.2 - f.pvp) / 0.4) : 0;
-  const coverage = f.dy != null && f.dy > 0 && f.ffoYield != null ? clamp01((f.ffoYield / f.dy - 0.6) / 0.4) : 0;
-  const vacancy = f.vacancy != null ? clamp01(1 - f.vacancy / 20) : 0;
-  return { dy, liquidity, pvp, coverage, vacancy };
+function normalizeWeights(weights: Partial<ScoreWeightConfig> | undefined): ScoreWeightConfig {
+  const merged = { ...DEFAULT_SCORE_WEIGHTS, ...(weights ?? {}) };
+  const entries = (Object.keys(DEFAULT_SCORE_WEIGHTS) as ScoreIndicatorKey[]).map(
+    (k) => [k, Number(merged[k])] as const,
+  );
+  const sanitized = entries.map(([k, v]) => [k, Number.isFinite(v) && v > 0 ? v : 0] as const);
+  const total = sanitized.reduce((s, [, v]) => s + v, 0);
+  if (total <= 0) return { ...DEFAULT_SCORE_WEIGHTS };
+  const out = {} as ScoreWeightConfig;
+  for (const [k, v] of sanitized) out[k] = (v / total) * 100;
+  return out;
+}
+
+function pct(n: number): string {
+  return `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+}
+
+function compactBRL(n: number): string {
+  return n.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    notation: n >= 1_000_000 ? "compact" : "standard",
+    maximumFractionDigits: n >= 1_000_000 ? 2 : 0,
+  });
+}
+
+function indicatorResult(
+  key: ScoreIndicatorKey,
+  weight: number,
+  score: number | null,
+  status: ScoreDataStatus,
+  justification: string,
+  positives: string[] = [],
+  negatives: string[] = [],
+  missing: string[] = [],
+  metrics: Record<string, number | string | null> = {},
+): ScoreIndicatorResult {
+  const meta = SCORE_INDICATOR_META[key];
+  return {
+    key,
+    label: meta.label,
+    weight,
+    score,
+    contribution: score == null ? 0 : (score / 100) * weight,
+    status,
+    source: meta.source,
+    justification,
+    positives,
+    negatives,
+    missing,
+    metrics,
+  };
+}
+
+function scoreValuation(f: ScoreInput, weight: number): ScoreIndicatorResult {
+  const pvp = f.pvp;
+  if (pvp == null || !(pvp > 0)) {
+    return indicatorResult(
+      "valuation",
+      weight,
+      null,
+      "missing",
+      "Avalia desconto/prêmio sobre o valor patrimonial (P/VP). Sem P/VP, o indicador não é pontuado.",
+      [],
+      [],
+      ["P/VP não informado pela fonte."],
+    );
+  }
+  const score = Math.round(clamp01((1.2 - pvp) / 0.4) * 100);
+  const positives: string[] = [];
+  const negatives: string[] = [];
+  if (pvp <= 0.95)
+    positives.push(
+      `P/VP ${pvp.toFixed(2)} abaixo de 1,00 indica negociação com desconto patrimonial.`,
+    );
+  if (pvp > 1.1)
+    negatives.push(`P/VP ${pvp.toFixed(2)} acima de 1,10 indica prêmio sobre o patrimônio.`);
+  if (pvp < 0.5 || pvp > 2)
+    negatives.push(
+      "P/VP fora da faixa usual; pode indicar caso atípico ou risco de dado distorcido.",
+    );
+  return indicatorResult(
+    "valuation",
+    weight,
+    score,
+    "ok",
+    "P/VP compara preço com valor patrimonial por cota. Faixa de referência: 0,80 (melhor) a 1,20 (pior) nesta régua; valores extremos exigem análise qualitativa.",
+    positives,
+    negatives,
+    [],
+    { pvp },
+  );
+}
+
+function scoreIncome(f: ScoreInput, weight: number): ScoreIndicatorResult {
+  const dy = f.dy;
+  const coverage = f.dy != null && f.dy > 0 && f.ffoYield != null ? f.ffoYield / f.dy : null;
+  const consistency = f.dividendConsistency;
+  if (dy == null || !(dy > 0)) {
+    return indicatorResult(
+      "income",
+      weight,
+      null,
+      "missing",
+      "Avalia rendimento em dividendos e consistência. Sem DY 12m válido, o indicador não é pontuado.",
+      [],
+      [],
+      ["DY 12m não informado ou zero."],
+    );
+  }
+  const dyScore = clamp01((dy - 4) / 8);
+  const coverageScore = coverage == null ? null : clamp01((coverage - 0.6) / 0.4);
+  const consistencyScore = consistency == null ? null : clamp01(consistency);
+  const parts: Array<[number, number]> = [[dyScore, 0.65]];
+  if (coverageScore != null) parts.push([coverageScore, 0.2]);
+  if (consistencyScore != null) parts.push([consistencyScore, 0.15]);
+  const usedWeight = parts.reduce((s, [, w]) => s + w, 0);
+  const score = Math.round((parts.reduce((s, [v, w]) => s + v * w, 0) / usedWeight) * 100);
+  const positives: string[] = [];
+  const negatives: string[] = [];
+  const missing: string[] = [];
+  if (dy >= 10 && dy <= 16) positives.push(`DY 12m de ${pct(dy)} está em patamar elevado.`);
+  if (dy > 20)
+    negatives.push(
+      `DY 12m de ${pct(dy)} é atipicamente alto; pode refletir pagamento não recorrente ou queda de preço.`,
+    );
+  if (dy < 8) negatives.push(`DY 12m de ${pct(dy)} está abaixo da faixa-alvo desta régua.`);
+  if (coverage != null) {
+    if (coverage >= 1)
+      positives.push(
+        `Cobertura FFO/DY de ${coverage.toFixed(2)}x sugere geração de caixa compatível com os proventos.`,
+      );
+    else
+      negatives.push(
+        `Cobertura FFO/DY de ${coverage.toFixed(2)}x abaixo de 1,00 sugere atenção à sustentabilidade dos proventos.`,
+      );
+  } else {
+    missing.push("FFO Yield não disponível para avaliar cobertura dos proventos.");
+  }
+  if (consistency != null) {
+    if (consistency >= 0.7) positives.push("Histórico de proventos com boa consistência.");
+    else if (consistency < 0.4) negatives.push("Histórico de proventos com baixa consistência.");
+  } else {
+    missing.push("Consistência histórica dos proventos não disponível na fonte agregada do radar.");
+  }
+  return indicatorResult(
+    "income",
+    weight,
+    score,
+    coverage == null || consistency == null ? "partial" : "ok",
+    "Combina DY 12m, cobertura por FFO quando disponível e consistência histórica quando disponível. DY alto sem cobertura/consistência não é tratado como qualidade automática.",
+    positives,
+    negatives,
+    missing,
+    { dy, ffoYield: f.ffoYield ?? null, coverage, dividendConsistency: consistency ?? null },
+  );
+}
+
+function scoreVacancy(f: ScoreInput, weight: number): ScoreIndicatorResult {
+  const vacancy = f.vacancy;
+  const properties = f.properties;
+  if (vacancy == null) {
+    if (properties != null && properties <= 0) {
+      return indicatorResult(
+        "vacancy",
+        weight,
+        75,
+        "partial",
+        "Fundo sem imóveis físicos declarados; vacância física não se aplica da mesma forma. Pontuação neutra-parcial.",
+        ["Sem vacância física direta por não ter imóveis físicos declarados."],
+        [],
+        ["Vacância física não aplicável/ausente; avaliar risco do mandato pelo tipo de fundo."],
+      );
+    }
+    return indicatorResult(
+      "vacancy",
+      weight,
+      null,
+      "missing",
+      "Avalia vacância física. Sem dado de vacância, o indicador não é pontuado.",
+      [],
+      [],
+      ["Vacância não informada pela fonte."],
+    );
+  }
+  const score = Math.round(clamp01(1 - vacancy / 20) * 100);
+  const positives: string[] = [];
+  const negatives: string[] = [];
+  if (vacancy <= 5) positives.push(`Vacância de ${pct(vacancy)} está controlada.`);
+  if (vacancy >= 15)
+    negatives.push(`Vacância de ${pct(vacancy)} é elevada e pode pressionar receita.`);
+  return indicatorResult(
+    "vacancy",
+    weight,
+    score,
+    "ok",
+    "Vacância física ponderada: 0% é melhor, 20% ou mais é pior nesta régua. Para fundos sem imóveis físicos, este indicador pode não capturar risco real.",
+    positives,
+    negatives,
+    [],
+    { vacancy, properties: properties ?? null },
+  );
+}
+
+function scoreLiquidity(f: ScoreInput, weight: number): ScoreIndicatorResult {
+  const liquidity = f.liquidity;
+  if (liquidity == null || !(liquidity > 0)) {
+    return indicatorResult(
+      "liquidity",
+      weight,
+      null,
+      "missing",
+      "Avalia facilidade de negociação. Sem liquidez diária, o indicador não é pontuado.",
+      [],
+      [],
+      ["Liquidez diária não informada."],
+    );
+  }
+  const score = Math.round(
+    clamp01((Math.log10(liquidity) - 5) / (Math.log10(5_000_000) - 5)) * 100,
+  );
+  const positives: string[] = [];
+  const negatives: string[] = [];
+  if (liquidity >= 1_000_000)
+    positives.push(`Liquidez diária de ${compactBRL(liquidity)} favorece entrada e saída.`);
+  if (liquidity < 300_000)
+    negatives.push(
+      `Liquidez diária de ${compactBRL(liquidity)} é baixa e pode aumentar spread/impacto.`,
+    );
+  return indicatorResult(
+    "liquidity",
+    weight,
+    score,
+    "ok",
+    "Liquidez média diária em escala logarítmica: R$100 mil (pior referência) a R$5 milhões (melhor referência).",
+    positives,
+    negatives,
+    [],
+    { liquidity },
+  );
+}
+
+function scoreDiversification(f: ScoreInput, weight: number): ScoreIndicatorResult {
+  const properties = f.properties;
+  const marketValue = f.marketValue;
+  const missing: string[] = [];
+  if (properties == null && marketValue == null) {
+    missing.push("Quantidade de imóveis e porte não informados.");
+    return indicatorResult(
+      "diversification",
+      weight,
+      null,
+      "missing",
+      "Avalia diversificação por número de ativos/imóveis e porte. Sem dados, não é pontuado.",
+      [],
+      [],
+      missing,
+    );
+  }
+  const scoreParts: Array<[number, number]> = [];
+  const positives: string[] = [];
+  const negatives: string[] = [];
+  if (properties != null) {
+    const propScore = properties <= 0 ? 0.45 : clamp01(Math.log10(properties + 1) / Math.log10(21)); // 1 imóvel ~0, 20+ ~1
+    scoreParts.push([propScore, 0.7]);
+    if (properties >= 10)
+      positives.push(`${properties} imóveis declarados sugerem maior diversificação física.`);
+    if (properties > 0 && properties <= 2)
+      negatives.push(`${properties} imóvel(ns) concentra risco em poucos ativos.`);
+    if (properties <= 0)
+      missing.push(
+        "Fundo sem imóveis físicos declarados; diversificação depende da carteira, não disponível no radar.",
+      );
+  } else {
+    missing.push("Quantidade de imóveis não informada.");
+  }
+  if (marketValue != null && marketValue > 0) {
+    const sizeScore = clamp01(
+      (Math.log10(marketValue) - Math.log10(100_000_000)) /
+        (Math.log10(2_000_000_000) - Math.log10(100_000_000)),
+    );
+    scoreParts.push([sizeScore, 0.3]);
+    if (marketValue >= 1_000_000_000)
+      positives.push(`Porte de ${compactBRL(marketValue)} pode dar mais flexibilidade de gestão.`);
+    if (marketValue < 200_000_000)
+      negatives.push(`Porte de ${compactBRL(marketValue)} pode limitar diversificação e liquidez.`);
+  } else {
+    missing.push("Valor de mercado não informado.");
+  }
+  const used = scoreParts.reduce((s, [, w]) => s + w, 0);
+  const score =
+    used > 0 ? Math.round((scoreParts.reduce((s, [v, w]) => s + v * w, 0) / used) * 100) : null;
+  return indicatorResult(
+    "diversification",
+    weight,
+    score,
+    missing.length > 0 ? "partial" : "ok",
+    "Usa proxies disponíveis: quantidade de imóveis e porte. Não mede concentração por inquilino, contrato ou emissor; quando ausente, não é inferido.",
+    positives,
+    negatives,
+    missing,
+    { properties: properties ?? null, marketValue: marketValue ?? null },
+  );
+}
+
+function scoreAssetQuality(f: ScoreInput, weight: number): ScoreIndicatorResult {
+  const properties = f.properties;
+  const capRate = f.capRate;
+  const explicit = f.assetQuality;
+  const missing: string[] = [];
+  const positives: string[] = [];
+  const negatives: string[] = [];
+  if (explicit != null) {
+    const score = Math.round(clamp01(explicit) * 100);
+    return indicatorResult(
+      "assetQuality",
+      weight,
+      score,
+      "ok",
+      "Qualidade dos ativos informada por análise explícita.",
+      positives,
+      negatives,
+      missing,
+      { assetQuality: explicit },
+    );
+  }
+  const parts: Array<[number, number]> = [];
+  if (properties != null) {
+    if (properties > 0) {
+      parts.push([0.7, 0.4]);
+      positives.push("Possui imóveis físicos declarados.");
+    } else {
+      parts.push([0.45, 0.4]);
+      missing.push(
+        "Fundo sem imóveis físicos declarados; qualidade depende da carteira de recebíveis/cotas.",
+      );
+    }
+  } else {
+    missing.push("Quantidade de imóveis não informada.");
+  }
+  if (capRate != null && capRate > 0) {
+    const capScore = clamp01((capRate - 6) / 8); // 6%..14%
+    parts.push([capScore, 0.4]);
+    if (capRate >= 8 && capRate <= 12)
+      positives.push(`Cap rate de ${pct(capRate)} está em faixa usual.`);
+    if (capRate > 14)
+      negatives.push(
+        `Cap rate de ${pct(capRate)} é muito alto; pode sinalizar risco maior ou dado atípico.`,
+      );
+    if (capRate < 6)
+      negatives.push(`Cap rate de ${pct(capRate)} é baixo; pode limitar retorno do ativo.`);
+  } else {
+    missing.push("Cap rate não informado.");
+  }
+  if (f.vacancy != null) {
+    const occScore = clamp01(1 - f.vacancy / 20);
+    parts.push([occScore, 0.2]);
+  }
+  if (parts.length === 0) {
+    return indicatorResult(
+      "assetQuality",
+      weight,
+      null,
+      "missing",
+      "Avalia qualidade operacional dos ativos. Sem dados suficientes, não é pontuado.",
+      [],
+      [],
+      missing,
+    );
+  }
+  const used = parts.reduce((s, [, w]) => s + w, 0);
+  const score = Math.round((parts.reduce((s, [v, w]) => s + v * w, 0) / used) * 100);
+  return indicatorResult(
+    "assetQuality",
+    weight,
+    score,
+    missing.length > 0 ? "partial" : "ok",
+    "Proxy de qualidade com dados disponíveis: presença de imóveis, cap rate e vacância. Não substitui análise de contratos, inquilinos, localização e liquidez dos ativos.",
+    positives,
+    negatives,
+    missing,
+    { properties: properties ?? null, capRate: capRate ?? null, vacancy: f.vacancy ?? null },
+  );
+}
+
+function scoreDebtRisk(f: ScoreInput, weight: number): ScoreIndicatorResult {
+  const leverage = f.leverage;
+  if (leverage == null) {
+    return indicatorResult(
+      "debtRisk",
+      weight,
+      null,
+      "missing",
+      "Avalia endividamento e riscos estruturais. Sem passivos/ativos ou indicador de alavancagem, não é pontuado nem inferido.",
+      [],
+      [],
+      ["Endividamento/alavancagem não informado pela fonte atual."],
+    );
+  }
+  const lev = Math.max(0, leverage);
+  const score = Math.round(clamp01(1 - lev / 0.6) * 100); // 0% ótimo, 60%+ crítico nesta régua
+  const positives: string[] = [];
+  const negatives: string[] = [];
+  if (lev <= 0.15) positives.push(`Alavancagem de ${pct(lev * 100)} é baixa.`);
+  if (lev >= 0.35)
+    negatives.push(
+      `Alavancagem de ${pct(lev * 100)} aumenta risco financeiro e sensibilidade a juros.`,
+    );
+  return indicatorResult(
+    "debtRisk",
+    weight,
+    score,
+    "ok",
+    "Usa alavancagem (passivos/ativos) quando disponível. Não inclui garantias, vencimento de dívida ou risco jurídico, que devem ser analisados separadamente.",
+    positives,
+    negatives,
+    [],
+    { leverage: lev },
+  );
+}
+
+export function evaluateRadarScore(
+  f: ScoreInput,
+  weights?: Partial<ScoreWeightConfig>,
+): RadarScoreResult {
+  const w = normalizeWeights(weights);
+  const indicators = [
+    scoreValuation(f, w.valuation),
+    scoreIncome(f, w.income),
+    scoreVacancy(f, w.vacancy),
+    scoreLiquidity(f, w.liquidity),
+    scoreDiversification(f, w.diversification),
+    scoreAssetQuality(f, w.assetQuality),
+    scoreDebtRisk(f, w.debtRisk),
+  ];
+  const availableWeight = indicators.reduce((s, i) => s + (i.score == null ? 0 : i.weight), 0);
+  const score =
+    availableWeight > 0
+      ? Math.round(indicators.reduce((s, i) => s + i.contribution, 0) / (availableWeight / 100))
+      : 0;
+  const positives = indicators.flatMap((i) => i.positives.map((t) => `${i.label}: ${t}`));
+  const negatives = indicators.flatMap((i) => i.negatives.map((t) => `${i.label}: ${t}`));
+  const missing = indicators.flatMap((i) =>
+    i.status === "missing" || i.status === "partial"
+      ? i.missing.map((t) => `${i.label}: ${t}`)
+      : [],
+  );
+  return {
+    score,
+    label: scoreLabel(score),
+    coverage: availableWeight / 100,
+    indicators,
+    positives,
+    negatives,
+    missing,
+  };
+}
+
+/** Legacy factors used by older UI; derived from the new score model. */
+export function scoreFactors(f: ScoreInput): LegacyScoreFactors {
+  const r = evaluateRadarScore(f);
+  const byKey = new Map(r.indicators.map((i) => [i.key, i]));
+  const pctScore = (key: ScoreIndicatorKey) => (byKey.get(key)?.score ?? 0) / 100;
+  const income = byKey.get("income");
+  const incomeMetrics = (income?.metrics ?? {}) as Record<string, number | null>;
+  const coverage =
+    incomeMetrics["coverage"] != null
+      ? clamp01((Number(incomeMetrics["coverage"]) - 0.6) / 0.4)
+      : 0;
+  return {
+    dy: clamp01((Number(incomeMetrics["dy"] ?? f.dy ?? 0) - 4) / 8),
+    liquidity: pctScore("liquidity"),
+    pvp: pctScore("valuation"),
+    coverage,
+    vacancy: pctScore("vacancy"),
+  };
 }
 
 /** TrackFii score 0–100 (integer). */
-export function fiiScore(f: ScoreInput): number {
-  const s = scoreFactors(f);
-  const w = SCORE_WEIGHTS;
-  return Math.round(s.dy * w.dy + s.liquidity * w.liquidity + s.pvp * w.pvp + s.coverage * w.coverage + s.vacancy * w.vacancy);
+export function fiiScore(f: ScoreInput, weights?: Partial<ScoreWeightConfig>): number {
+  return evaluateRadarScore(f, weights).score;
 }
 
 export type ScoreLabel = "Excelente" | "Muito bom" | "Bom" | "Regular" | "Atenção";
@@ -516,11 +1141,19 @@ export function scoreLabel(score: number): ScoreLabel {
 /**
  * Radar only ranks funds with real distributions, a price and at least R$100k/day traded.
  * Outliers are left out: DY above 20% (usually one-off payouts) and P/VP outside 0.50–2.00 (distressed or atypical funds).
+ * Missing non-core indicators do not exclude a fund, but reduce score coverage.
  */
 export function isRadarEligible(f: ScoreInput & { price: number | null }): boolean {
   const dy = f.dy ?? 0;
   const pvp = f.pvp ?? 0;
-  return (f.price ?? 0) > 0 && dy > 0 && dy <= 20 && pvp >= 0.5 && pvp <= 2 && (f.liquidity ?? 0) >= 100_000;
+  return (
+    (f.price ?? 0) > 0 &&
+    dy > 0 &&
+    dy <= 20 &&
+    pvp >= 0.5 &&
+    pvp <= 2 &&
+    (f.liquidity ?? 0) >= 100_000
+  );
 }
 
 // ---------- Indicator alerts ----------
@@ -528,7 +1161,8 @@ export function isRadarEligible(f: ScoreInput & { price: number | null }): boole
 export type AlertKind = "price" | "dy" | "pvp" | "change" | "dividend" | "fact";
 
 /** Alerts that fire on a published event (new dividend, new material fact) instead of a market threshold. */
-export const isEventAlertKind = (k: string): k is "dividend" | "fact" => k === "dividend" || k === "fact";
+export const isEventAlertKind = (k: string): k is "dividend" | "fact" =>
+  k === "dividend" || k === "fact";
 
 export interface AlertMetrics {
   price?: number | null;
@@ -538,7 +1172,12 @@ export interface AlertMetrics {
 }
 
 /** price: above/below target · dy: DY ≥ target% · pvp: P/VP ≤ target · change: |daily change| ≥ target%. */
-export function isIndicatorAlertTriggered(kind: AlertKind, direction: "above" | "below", target: number, m: AlertMetrics): boolean {
+export function isIndicatorAlertTriggered(
+  kind: AlertKind,
+  direction: "above" | "below",
+  target: number,
+  m: AlertMetrics,
+): boolean {
   const ok = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
   switch (kind) {
     case "price":
@@ -563,10 +1202,16 @@ export interface TickerEvent {
  * Event alert fires when the fund's latest event is dated on/after the day the alert was created (São Paulo time)
  * and the user hasn't marked that same event as seen.
  */
-export function isEventAlertTriggered(event: TickerEvent | null | undefined, createdAtIso: string, seenEvent: string | null | undefined): boolean {
+export function isEventAlertTriggered(
+  event: TickerEvent | null | undefined,
+  createdAtIso: string,
+  seenEvent: string | null | undefined,
+): boolean {
   if (!event?.date) return false;
   if (seenEvent && seenEvent === event.key) return false;
-  const createdDay = new Date(new Date(createdAtIso).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const createdDay = new Date(new Date(createdAtIso).getTime() - 3 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
   return event.date.slice(0, 10) >= createdDay;
 }
 
@@ -765,7 +1410,9 @@ export function buildIrpfCsv(summary: IrpfYearSummary): string {
   lines.push(`Prejuízo bruto total;${csvDecimal(summary.grossLoss, 2)}`);
   lines.push(`Ganho líquido (após compensação);${csvDecimal(summary.netGain, 2)}`);
   lines.push(`IR total devido no ano (20%);${csvDecimal(summary.taxDue, 2)}`);
-  lines.push(`Saldo de prejuízo a compensar (anos futuros);${csvDecimal(summary.carryoverLoss, 2)}`);
+  lines.push(
+    `Saldo de prejuízo a compensar (anos futuros);${csvDecimal(summary.carryoverLoss, 2)}`,
+  );
 
   return lines.join("\r\n");
 }
@@ -780,7 +1427,8 @@ function csvEscapeText(raw: string): string {
 }
 
 function csvDecimal(value: number, fixedDecimals?: number): string {
-  if (!Number.isFinite(value)) return fixedDecimals != null ? (0).toFixed(fixedDecimals).replace(".", ",") : "0";
+  if (!Number.isFinite(value))
+    return fixedDecimals != null ? (0).toFixed(fixedDecimals).replace(".", ",") : "0";
   const formatted = fixedDecimals != null ? value.toFixed(fixedDecimals) : String(value);
   return formatted.replace(".", ",");
 }
