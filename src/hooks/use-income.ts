@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { monthlyDividends } from "@/lib/fii";
+import { monthlyDividends, round2 } from "@/lib/fii";
 import { useFundIncome } from "./use-fund-income";
 import type { usePortfolio } from "./use-portfolio";
 
@@ -8,6 +8,8 @@ export interface IncomeSummary {
   monthlyIncome: number;
   /** Sum of the last 12 calendar months. */
   income12m: number;
+  /** Sum of the requested window (12 months by default). */
+  incomePeriod: number;
   months: { month: string; label: string; total: number }[];
   yieldOnCost: number;
   loading: boolean;
@@ -21,20 +23,24 @@ export interface IncomeSummary {
  * Single source of income for Resumo, Metas, Proventos and the assistant: the funds' public payment
  * history applied to the current position. Falls back to the dividends the user registered when no
  * public history is available (for example right after creating an account), so pages never disagree
- * with each other.
+ * with each other. `months` only changes the window shown; the 12m totals keep their meaning.
  */
-export function useIncomeSummary(p: ReturnType<typeof usePortfolio>): IncomeSummary {
-  const fund = useFundIncome(p.positions);
+export function useIncomeSummary(p: ReturnType<typeof usePortfolio>, months = 12): IncomeSummary {
+  const fund = useFundIncome(p.positions, months);
   const fallbackMonths = useMemo(
-    () => monthlyDividends(p.divInputs, 12, new Date()),
-    [p.divInputs],
+    () => monthlyDividends(p.divInputs, months, new Date()),
+    [p.divInputs, months],
   );
   const fromFund = fund.hasData;
   const income12m = fromFund ? fund.income12m : p.totals.income12m;
+  const incomePeriod = fromFund
+    ? fund.incomePeriod
+    : round2(fallbackMonths.reduce((s, m) => s + m.total, 0));
 
   return {
     monthlyIncome: fromFund ? fund.monthlyIncome : p.totals.monthlyIncome,
     income12m,
+    incomePeriod,
     months: fromFund ? fund.months : fallbackMonths,
     yieldOnCost: p.totals.invested > 0 ? income12m / p.totals.invested : 0,
     loading: fund.loading,

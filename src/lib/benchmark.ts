@@ -26,24 +26,53 @@ interface YahooChart {
     result?: {
       meta?: { gmtoffset?: number };
       timestamp?: number[];
-      indicators?: { quote?: { close?: (number | null)[] }[]; adjclose?: { adjclose?: (number | null)[] }[] };
+      indicators?: {
+        quote?: { close?: (number | null)[] }[];
+        adjclose?: { adjclose?: (number | null)[] }[];
+      };
     }[];
+  };
+}
+
+export interface YahooMonthlySeries {
+  /** Raw monthly closes (real market price). */
+  close: MonthSeries;
+  /** Dividend-adjusted closes (total return) when Yahoo sends them. */
+  adjusted: MonthSeries;
+}
+
+function monthSeriesFrom(
+  values: (number | null)[] | undefined,
+  timestamps: number[],
+  offset: number,
+): MonthSeries {
+  const out: MonthSeries = new Map();
+  timestamps.forEach((t, i) => {
+    const v = values?.[i];
+    if (v == null || !Number.isFinite(v) || v <= 0) return;
+    out.set(new Date(t * 1000 + offset).toISOString().slice(0, 7), v);
+  });
+  return out;
+}
+
+/**
+ * Both series from one Yahoo chart response: `close` for the real portfolio value and `adjusted` for
+ * total-return comparisons. Fetch once, parse once.
+ */
+export function parseYahooMonthlySeries(json: unknown): YahooMonthlySeries {
+  const r = (json as YahooChart)?.chart?.result?.[0];
+  if (!r?.timestamp) return { close: new Map(), adjusted: new Map() };
+  const offset = (r.meta?.gmtoffset ?? -10800) * 1000;
+  return {
+    close: monthSeriesFrom(r.indicators?.quote?.[0]?.close, r.timestamp, offset),
+    adjusted: monthSeriesFrom(r.indicators?.adjclose?.[0]?.adjclose, r.timestamp, offset),
   };
 }
 
 /** Monthly closes from a Yahoo chart response. Uses dividend-adjusted closes (total return) when present; the last point of a month wins. */
 export function parseYahooMonthly(json: unknown): MonthSeries {
-  const r = (json as YahooChart)?.chart?.result?.[0];
-  const out: MonthSeries = new Map();
-  if (!r?.timestamp) return out;
-  const values = r.indicators?.adjclose?.[0]?.adjclose ?? r.indicators?.quote?.[0]?.close ?? [];
-  const offset = (r.meta?.gmtoffset ?? -10800) * 1000;
-  r.timestamp.forEach((t, i) => {
-    const v = values[i];
-    if (v == null || !Number.isFinite(v) || v <= 0) return;
-    out.set(new Date(t * 1000 + offset).toISOString().slice(0, 7), v);
-  });
-  return out;
+  const { close, adjusted } = parseYahooMonthlySeries(json);
+  return adjusted.size > 0 ? adjusted : close;
 }
 
 interface B3IndexYear {
@@ -96,7 +125,8 @@ export function buildComparison(
     else excluded.push(h.ticker);
   }
   const qty = new Map(holdings.map((h) => [h.ticker, h.quantity]));
-  const valueAt = (m: string) => included.reduce((sum, t) => sum + (qty.get(t) ?? 0) * (prices[t]?.get(m) ?? 0), 0);
+  const valueAt = (m: string) =>
+    included.reduce((sum, t) => sum + (qty.get(t) ?? 0) * (prices[t]?.get(m) ?? 0), 0);
   const first = months[0];
   const base = first && included.length ? valueAt(first) : 0;
   const ifixBase = first ? ifix.get(first) : undefined;
@@ -111,7 +141,20 @@ export function buildComparison(
   return { points, included, excluded };
 }
 
-const MONTHS_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MONTHS_PT = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+];
 /** "2026-11" → "nov/26". */
 export function monthLabel(key: string): string {
   const [y, m] = key.split("-");

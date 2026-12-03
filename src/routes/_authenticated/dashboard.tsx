@@ -1,28 +1,44 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { BellRing, Plus, Wallet } from "lucide-react";
-import { usePortfolio } from "@/hooks/use-portfolio";
-import { useIncomeSummary } from "@/hooks/use-income";
+import { BellRing, Coins, Landmark, Percent, Plus, TrendingUp, Wallet } from "lucide-react";
 import { useAlertEvents } from "@/hooks/use-ticker-events";
-import { alertsQuery, assetsQuery, dividendsQuery, settingsQuery, transactionsQuery } from "@/lib/queries";
+import { useDashboardMetrics } from "@/hooks/use-dashboard-metrics";
+import {
+  alertsQuery,
+  assetsQuery,
+  dividendsQuery,
+  settingsQuery,
+  transactionsQuery,
+} from "@/lib/queries";
 import { goalProgress } from "@/lib/fii";
 import { describeAlert, useAlertEvaluator } from "@/hooks/use-alert-eval";
 import { formatBRL, formatPct, formatSignedPct } from "@/lib/format";
+import { periodLabel, type DashboardPeriod } from "@/lib/dashboard";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { EmptyState, PriceBadge, QuotesStatus, Stat } from "@/components/app/ui";
+import { EmptyState, PriceBadge, QuotesStatus } from "@/components/app/ui";
 import { AllocationDonut, DividendBars } from "@/components/app/charts";
 import { BenchmarkSection } from "@/components/app/BenchmarkSection";
 import { UpcomingDividends } from "@/components/app/UpcomingDividends";
 import { TransactionDialog } from "@/components/app/TransactionDialog";
+import { KpiGrid } from "@/components/app/dashboard/KpiGrid";
+import { PeriodFilter } from "@/components/app/dashboard/PeriodFilter";
+import { PatrimonyChart } from "@/components/app/dashboard/PatrimonyChart";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
       { title: "Resumo — TrackFii" },
-      { name: "description", content: "Patrimônio, rentabilidade e renda passiva da sua carteira de FIIs." },
+      {
+        name: "description",
+        content: "Patrimônio, rentabilidade e renda passiva da sua carteira de FIIs.",
+      },
       { property: "og:title", content: "Resumo — TrackFii" },
-      { property: "og:description", content: "Patrimônio, rentabilidade e renda passiva da sua carteira de FIIs." },
+      {
+        property: "og:description",
+        content: "Patrimônio, rentabilidade e renda passiva da sua carteira de FIIs.",
+      },
     ],
   }),
   loader: ({ context }) =>
@@ -37,13 +53,14 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function Dashboard() {
-  const p = usePortfolio();
-  const { data: alerts } = useSuspenseQuery(alertsQuery);
+  const [period, setPeriod] = useState<DashboardPeriod>(12);
+  const m = useDashboardMetrics(period);
+  const { p, income } = m;
   const { totals, positions } = p;
 
+  const { data: alerts } = useSuspenseQuery(alertsQuery);
   const evaluate = useAlertEvaluator(p, useAlertEvents(alerts));
   const triggered = alerts.filter((a) => evaluate(a).hit);
-  const income = useIncomeSummary(p);
 
   const bySegment = Object.values(
     positions.reduce<Record<string, { name: string; value: number }>>((acc, x) => {
@@ -54,7 +71,9 @@ function Dashboard() {
   ).sort((a, b) => b.value - a.value);
 
   const progress = goalProgress(income.monthlyIncome, p.goal);
-  const yieldOnCost = income.yieldOnCost;
+  const lastHistory = m.history.at(-1);
+  const missingFunds = lastHistory ? Math.max(0, lastHistory.total - lastHistory.covered) : 0;
+  const ret = m.periodReturn;
 
   if (positions.length === 0) {
     return (
@@ -67,7 +86,11 @@ function Dashboard() {
           action={
             <TransactionDialog
               existingTickers={[]}
-              trigger={<Button variant="hero"><Plus /> Adicionar primeira compra</Button>}
+              trigger={
+                <Button variant="hero">
+                  <Plus /> Adicionar primeira compra
+                </Button>
+              }
             />
           }
         />
@@ -78,21 +101,34 @@ function Dashboard() {
   return (
     <div className="grid gap-6">
       <section className="surface-highlight animate-rise p-5 md:p-7">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Patrimônio em FIIs</p>
-        <p className="num mt-2 text-4xl font-semibold md:text-5xl">{formatBRL(totals.patrimony)}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span className={totals.gain >= 0 ? "text-gain" : "text-loss"}>
-            <span className="num font-semibold">{formatBRL(totals.gain)}</span> ({formatSignedPct(totals.gainPct)})
-          </span>
-          <span className="text-muted-foreground">Investido {formatBRL(totals.invested)}</span>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Patrimônio atual
+            </p>
+            <p className="num mt-2 text-3xl font-semibold leading-none sm:text-4xl md:text-5xl">
+              {formatBRL(totals.patrimony)}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <span className={totals.gain >= 0 ? "text-gain" : "text-loss"}>
+                <span className="num font-semibold">{formatBRL(totals.gain)}</span> (
+                {formatSignedPct(totals.gainPct)})
+              </span>
+              <span className="text-muted-foreground">Investido {formatBRL(totals.invested)}</span>
+              <span className="text-muted-foreground">· {positions.length} fundos</span>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Com proventos recebidos:{" "}
+              <span
+                className={`num font-semibold ${totals.totalGain >= 0 ? "text-gain" : "text-loss"}`}
+              >
+                {formatBRL(totals.totalGain)} ({formatSignedPct(totals.totalGainPct)})
+              </span>{" "}
+              · {formatBRL(totals.dividendsReceived)} em proventos
+            </p>
+          </div>
+          <PeriodFilter value={period} onChange={setPeriod} />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Com proventos recebidos:{" "}
-          <span className={`num font-semibold ${totals.totalGain >= 0 ? "text-gain" : "text-loss"}`}>
-            {formatBRL(totals.totalGain)} ({formatSignedPct(totals.totalGainPct)})
-          </span>{" "}
-          · {formatBRL(totals.dividendsReceived)} em proventos
-        </p>
       </section>
 
       <QuotesStatus
@@ -107,7 +143,10 @@ function Dashboard() {
       />
 
       {triggered.length > 0 && (
-        <Link to="/metas" className="flex items-start gap-3 rounded-xl border border-primary/40 bg-primary/10 p-4 text-sm">
+        <Link
+          to="/metas"
+          className="flex items-start gap-3 rounded-xl border border-primary/40 bg-primary/10 p-4 text-sm"
+        >
           <BellRing className="mt-0.5 size-4 shrink-0 text-primary" />
           <span>
             <strong>{triggered.length} alerta(s) atingido(s):</strong>{" "}
@@ -116,39 +155,97 @@ function Dashboard() {
         </Link>
       )}
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Renda mensal estimada" value={formatBRL(income.monthlyIncome)} hint={income.source === "fund" ? "média dos últimos 3 meses pagos" : "média dos 3 meses registrados"} />
-        <Stat label="Proventos 12 meses" value={formatBRL(income.income12m)} hint={income.source === "fund" ? "pagos pelos fundos" : "registrados por você"} />
-        <Stat label="Yield on cost (12m)" value={formatPct(yieldOnCost)} hint="proventos ÷ investido" />
-        <Stat label="Fundos na carteira" value={positions.length} />
-      </section>
+      <KpiGrid
+        items={[
+          {
+            label: "Patrimônio investido",
+            value: formatBRL(totals.invested),
+            hint: `custo das ${positions.length} posições atuais`,
+            icon: <Landmark className="size-4" />,
+          },
+          {
+            label: "Patrimônio atual",
+            value: formatBRL(totals.patrimony),
+            hint: "valor de mercado das posições",
+            icon: <Wallet className="size-4" />,
+          },
+          {
+            label: "Rentabilidade total",
+            value: `${formatBRL(totals.totalGain)} · ${formatSignedPct(totals.totalGainPct)}`,
+            hint: "inclui proventos recebidos",
+            tone: totals.totalGain >= 0 ? "gain" : "loss",
+            icon: <TrendingUp className="size-4" />,
+          },
+          {
+            label: "Dividend yield 12m",
+            value: formatPct(m.dy12m),
+            hint: `yield on cost ${formatPct(income.yieldOnCost)}`,
+            icon: <Percent className="size-4" />,
+          },
+          {
+            label: "Renda mensal estimada",
+            value: formatBRL(income.monthlyIncome),
+            hint:
+              income.source === "fund"
+                ? "média dos últimos 3 meses pagos"
+                : "média dos 3 meses registrados",
+            icon: <Coins className="size-4" />,
+          },
+        ]}
+      />
 
       <UpcomingDividends portfolio={p} compact />
 
-      <section className="surface p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Meta de renda passiva</h2>
-          <Link to="/metas" className="text-sm text-primary hover:underline">Ajustar</Link>
-        </div>
-        <div className="mt-4 flex items-end justify-between text-sm">
-          <span className="num text-2xl font-semibold">{formatPct(progress)}</span>
-          <span className="text-muted-foreground">{formatBRL(income.monthlyIncome)} de {formatBRL(p.goal)}/mês</span>
-        </div>
-        <Progress value={progress * 100} className="mt-3 h-2.5" />
-      </section>
-
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="surface p-5 lg:col-span-3">
+        <section className="surface min-w-0 p-5 lg:col-span-3">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold">Proventos por mês</h2>
+              <h2 className="text-lg font-semibold">Evolução patrimonial</h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                Últimos 12 meses pagos pelos seus fundos, com a quantidade atual da carteira.
+                Fechamentos mensais reais e custo investido · {periodLabel(period)}
               </p>
             </div>
             <div className="text-right">
-              <p className="num text-sm font-semibold text-gain">{formatBRL(income.income12m)}</p>
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">pago no período</p>
+              {ret.pct != null ? (
+                <>
+                  <p
+                    className={`num text-sm font-semibold ${(ret.change ?? 0) >= 0 ? "text-gain" : "text-loss"}`}
+                  >
+                    {formatBRL(ret.change ?? 0)} ({formatSignedPct(ret.pct)})
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    valorização no período
+                  </p>
+                </>
+              ) : (
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  sem histórico no período
+                </p>
+              )}
+            </div>
+          </div>
+          <PatrimonyChart data={m.history} loading={m.historyLoading} error={m.historyError} />
+          {missingFunds > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {missingFunds} fundo(s) sem cotação mensal no período — fora da linha de valor de
+              mercado, sem valores estimados.
+            </p>
+          )}
+        </section>
+
+        <section className="surface min-w-0 p-5 lg:col-span-2">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-semibold">Proventos recebidos</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Últimos {periodLabel(period)}</p>
+            </div>
+            <div className="text-right">
+              <p className="num text-sm font-semibold text-gain">
+                {formatBRL(income.incomePeriod)}
+              </p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                no período
+              </p>
             </div>
           </div>
           {income.loading ? (
@@ -156,40 +253,71 @@ function Dashboard() {
           ) : (
             <DividendBars data={income.months} />
           )}
-          {income.error && <p className="mt-2 text-xs text-muted-foreground">{income.error}</p>}
+          <p className="mt-2 text-xs text-muted-foreground">
+            {income.source === "fund"
+              ? "Proventos pagos pelos fundos, aplicados à quantidade atual da carteira."
+              : "Proventos registrados por você."}
+          </p>
+          {income.error && <p className="mt-1 text-xs text-muted-foreground">{income.error}</p>}
           {!income.loading && !income.hasData && (
-            <p className="mt-2 text-xs text-muted-foreground">Ainda não encontrei o histórico público desses fundos.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Ainda não encontrei o histórico público desses fundos.
+            </p>
           )}
         </section>
-        <section className="surface p-5 lg:col-span-2">
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        <section className="surface min-w-0 p-5 lg:col-span-2">
           <h2 className="mb-4 text-lg font-semibold">Por segmento</h2>
           <AllocationDonut data={bySegment} />
+        </section>
+
+        <section className="surface min-w-0 p-5 lg:col-span-3">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Maiores posições</h2>
+            <Link to="/carteira" className="text-sm text-primary hover:underline">
+              Ver carteira
+            </Link>
+          </div>
+          <ul className="divide-y divide-border">
+            {positions.slice(0, 5).map((x) => (
+              <li key={x.ticker} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 font-semibold">
+                    {x.ticker} <PriceBadge source={x.priceSource} />
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{x.segment}</p>
+                </div>
+                <div className="text-right">
+                  <p className="num font-semibold">{formatBRL(x.marketValue)}</p>
+                  <p
+                    className={`num text-xs ${x.totalGain >= 0 ? "text-gain" : "text-loss"}`}
+                    title="Inclui proventos recebidos"
+                  >
+                    {formatSignedPct(x.totalGainPct)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
 
       <section className="surface p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Maiores posições</h2>
-          <Link to="/carteira" className="text-sm text-primary hover:underline">Ver carteira</Link>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Meta de renda passiva</h2>
+          <Link to="/metas" className="text-sm text-primary hover:underline">
+            Ajustar
+          </Link>
         </div>
-        <ul className="divide-y divide-border">
-          {positions.slice(0, 5).map((x) => (
-            <li key={x.ticker} className="flex items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 font-semibold">
-                  {x.ticker} <PriceBadge source={x.priceSource} />
-                </p>
-                <p className="truncate text-xs text-muted-foreground">{x.segment}</p>
-              </div>
-              <div className="text-right">
-                <p className="num font-semibold">{formatBRL(x.marketValue)}</p>
-                <p className={`num text-xs ${x.totalGain >= 0 ? "text-gain" : "text-loss"}`} title="Inclui proventos recebidos">
-                  {formatSignedPct(x.totalGainPct)}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-4 flex items-end justify-between gap-3 text-sm">
+          <span className="num text-2xl font-semibold">{formatPct(progress)}</span>
+          <span className="text-right text-muted-foreground">
+            {formatBRL(income.monthlyIncome)} de {formatBRL(p.goal)}/mês
+          </span>
+        </div>
+        <Progress value={progress * 100} className="mt-3 h-2.5" />
       </section>
 
       <BenchmarkSection hasPositions={positions.length > 0} />
