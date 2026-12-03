@@ -60,6 +60,7 @@ export const getBenchmark = createServerFn({ method: "POST" })
     const holdings = computePositions(txInputs)
       .filter((p) => p.quantity > 0)
       .slice(0, 30)
+      .filter((p) => /^[A-Z]{4}[0-9]{1,2}[A-Z]?$/.test(p.ticker))
       .map((p) => ({ ticker: p.ticker, quantity: p.quantity }));
 
     const months = lastMonths(new Date());

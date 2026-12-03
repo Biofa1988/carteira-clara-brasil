@@ -29,6 +29,13 @@
       "when": 1795228158986,
       "tag": "0003_alert_seen_event",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796324043374,
+      "tag": "0004_restrict_has_role",
+      "breakpoints": true
     }
   ]
 }
